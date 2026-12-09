@@ -1,0 +1,10 @@
+<Solution>
+  <Folder Name="/src/">
+    <Project Path="src/MotoristaService.Api/MotoristaService.Api.csproj" />
+    <Project Path="src/MotoristaService.Core/MotoristaService.Core.csproj" />
+    <Project Path="src/MotoristaService.Infrastructure/MotoristaService.Infrastructure.csproj" />
+  </Folder>
+  <Folder Name="/tests/">
+    <Project Path="tests/MotoristaService.Tests/MotoristaService.Tests.csproj" />
+  </Folder>
+</Solution>

@@ -1,0 +1,14 @@
+# Build .NET
+bin/
+obj/
+.vs/
+*.user
+TestResults/
+
+# Arquivos gravados pelo armazenamento provisório
+storage/
+
+# Segredos: usar dotnet user-secrets ou variáveis de ambiente
+.env
+.env.*
+appsettings.*.local.json

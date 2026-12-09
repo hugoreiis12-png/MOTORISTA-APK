@@ -1,0 +1,422 @@
+erDiagram
+    arquivo_pendente {
+        TEXT id PK
+        TEXT evento_id FK
+        TEXT tipo
+        TEXT caminho_local
+        TEXT hash_sha256
+        TEXT status
+        TEXT arquivo_remoto_id
+        TEXT criado_em
+    }
+    check_list_bus {
+        TEXT bubble_id PK
+        TEXT data
+        TEXT escala_onibus_id
+        INTEGER feito
+        TEXT motorista_id FK
+    }
+    check_out {
+        TEXT bubble_id PK
+        TEXT motorista_id FK
+        TEXT ajudante_id FK
+        TEXT rota_id FK
+        TEXT veiculo_id FK
+        REAL km_de_saida
+        TEXT numero_do_trava
+        TEXT numero_do_lacre
+        REAL numero_do_carrinho
+        TEXT data_de_saida
+        TEXT chegada
+        REAL pontos_do_motorista
+        TEXT ano_do_documento
+        TEXT observacoes_admi
+        TEXT observacoes_veiculo
+        INTEGER liberado
+        INTEGER verificado
+    }
+    check_out_item {
+        TEXT check_out_id PK, FK
+        TEXT item_codigo PK, FK
+        INTEGER conforme
+    }
+    checklist_item {
+        TEXT codigo PK
+        TEXT descricao
+    }
+    conta_corrente {
+        TEXT bubble_id PK
+        TEXT rota_id FK
+        TEXT motorista_id FK
+        TEXT ajudante_id FK
+        TEXT cliente_id FK
+        TEXT responsavel_cl_id
+        TEXT endereco_check_id FK
+        TEXT regiao
+        TEXT expedicao
+        TEXT codigo_de_operacao
+        REAL distancia
+        TEXT hora_de_descarga
+        TEXT data_e_hora_de_entrega
+        TEXT lacre
+        TEXT motivo_da_nao_coleta
+        TEXT observacoes_de_recepcao_da_loja
+        TEXT observacoes_e_placa
+        TEXT recebido_por_id
+        TEXT feito_por_telefone
+        TEXT quem_lancou_id
+        TEXT quem_lancou_colaborador_id
+        TEXT cnpj_da_empresa_que_lancou
+        TEXT quem_alterou_id
+        INTEGER confirmacao_de_retorno
+        INTEGER confirmacao_do_motorista
+        INTEGER confirmacao_responsavel_da_loja
+        INTEGER liberado
+        INTEGER alteracao
+        INTEGER calcular_motorista
+        INTEGER calcular_ajudante
+        INTEGER ceasa
+        TEXT audio
+        TEXT foto
+        TEXT url_foto
+        TEXT foto_de_recepcao_da_loja
+        TEXT bubble_criado_em
+        TEXT bubble_modificado_em
+    }
+    conta_corrente_caixa {
+        TEXT conta_corrente_id PK, FK
+        TEXT tipo_caixa_codigo PK, FK
+        REAL quantidade
+    }
+    controle_assinatura {
+        TEXT bubble_id PK
+        TEXT numero_do_documento
+        TEXT nota
+        TEXT numero_pedido_sap
+        TEXT numero_do_pedido_do_cliente
+        TEXT codigo_do_cliente
+        TEXT cliente_id FK
+        TEXT rota_id FK
+        TEXT veiculo_do_dia_id FK
+        TEXT responsavel_id
+        TEXT quem_coletou_id
+        TEXT assinatura_retirada_por_id
+        TEXT regiao_do_cliente
+        TEXT data_de_entrega
+        TEXT data_e_hora_da_coleta
+        TEXT posicao
+        TEXT id_do_aparelho
+        TEXT motivo_da_nao_colheta
+        TEXT url_da_autenticacao
+        REAL roteirizacao_do_dia
+        INTEGER entregue
+        INTEGER assinado
+        INTEGER impresso
+        INTEGER cancelado
+        INTEGER rejeitado
+        INTEGER doc_fechado
+    }
+    divergencia_caixa {
+        TEXT divergencia_id PK, FK
+        TEXT tipo_caixa_codigo PK, FK
+        REAL deveria_ter
+        REAL lancado
+        REAL chegou
+        REAL diferenca
+    }
+    divergencia_chegada {
+        TEXT bubble_id PK
+        TEXT identificacao_unica
+        TEXT cliente_id FK
+        TEXT ajudante_id FK
+        TEXT responsavel_id
+        TEXT reclamante_id
+        TEXT passo_anterior
+        TEXT bubble_criado_em
+    }
+    endereco {
+        TEXT bubble_id PK
+        TEXT descricao
+        REAL latitude
+        REAL longitude
+    }
+    escala {
+        TEXT bubble_id PK
+        TEXT motorista_id FK
+        TEXT ajudante_id FK
+        TEXT rota_id FK
+        TEXT veiculo_id FK
+        TEXT fim_de_rota_id FK
+        TEXT data_de_saida
+        INTEGER motorista_dobra
+        INTEGER ajudante_dobra
+        TEXT criado_por_id
+    }
+    evento_pendente {
+        TEXT id PK
+        TEXT pacote_id FK
+        TEXT tipo
+        INTEGER sequencia
+        TEXT ocorrido_em
+        TEXT payload
+        TEXT status
+        INTEGER tentativas
+        TEXT motivo
+        TEXT criado_em
+    }
+    fim_de_rota {
+        TEXT bubble_id PK
+        TEXT motorista_id FK
+        TEXT ajudante_id FK
+        TEXT rota_id FK
+        TEXT veiculo_id FK
+        TEXT data_de_saida
+        TEXT data_e_hora_de_encerramento
+        INTEGER encerrado
+        INTEGER verificado
+    }
+    lista_check_list_bus {
+        TEXT bubble_id PK
+        TEXT onibus_id FK
+        TEXT check_list_bus_id FK
+        INTEGER oleo_verificado
+        INTEGER agua_verificado
+        INTEGER parte_eletrica_verificado
+        INTEGER pneu_verificado
+        INTEGER visual_geral
+    }
+    lista_check_list_bus_foto {
+        TEXT lista_check_list_bus_id PK, FK
+        TEXT foto_url PK
+    }
+    pacote_dados {
+        TEXT id PK
+        TEXT organization_id
+        TEXT operation_id
+        TEXT branch_id
+        TEXT driver_id
+        TEXT device_id
+        TEXT route_id
+        INTEGER package_version
+        TEXT generated_at
+        TEXT expires_at
+        TEXT status
+    }
+    parceiro {
+        TEXT bubble_id PK
+        TEXT codigo
+        TEXT nome
+        TEXT funcao
+        TEXT tipo
+        INTEGER ativo
+        INTEGER admin
+        INTEGER ceasa
+        TEXT regiao
+        TEXT regiao_texto
+        TEXT rota_setor
+        TEXT rota_alternativa
+        REAL posicao_na_rota
+        TEXT endereco_id FK
+        TEXT cpf
+        TEXT telefone
+        TEXT telefone_de_emergencia
+        TEXT email
+        TEXT foto
+        TEXT bubble_criado_em
+        TEXT bubble_modificado_em
+    }
+    pedido_cliente {
+        TEXT bubble_id PK
+        TEXT numero_pedido
+        TEXT numero_de_pedido_sap
+        TEXT codigo_externo
+        TEXT cliente_id FK
+        TEXT produto_id FK
+        TEXT rota_id FK
+        TEXT dia
+        TEXT data_de_entrega
+        REAL periodo
+        REAL volume
+        REAL cxs
+        REAL quantidade_em_unidades
+        REAL quantidade_atendido
+        REAL preco
+        REAL total_linha
+        INTEGER separado
+        INTEGER carregado
+        INTEGER conferido
+        INTEGER rota_concluida
+        TEXT url_entrega
+        TEXT data_e_hora_de_cancelamento
+    }
+    ponto_gps {
+        INTEGER id PK
+        TEXT pacote_id FK
+        REAL latitude
+        REAL longitude
+        REAL velocidade
+        TEXT ocorrido_em
+        TEXT status
+    }
+    posicao_geografica {
+        TEXT bubble_id PK
+        TEXT codig_de_operacao
+        TEXT cliente_id FK
+        TEXT pessoa_id FK
+        TEXT placa
+        TEXT latitude
+        TEXT longetude
+        TEXT endereco_id FK
+        TEXT tipo
+        REAL velocidade_atual
+        REAL ligado
+        TEXT bubble_criado_em
+    }
+    produto {
+        TEXT bubble_id PK
+        TEXT codigo
+        TEXT produto
+        TEXT produto_real
+        TEXT setor
+        TEXT linha
+        TEXT classificacao
+        TEXT unidade
+        TEXT tipo
+        TEXT categoria
+        REAL capacidade
+        REAL minimo_de_venda
+        REAL unidades_em_unidade_minima_de_venda
+        REAL quantidade_na_caixa_tipo_maloqueira
+        REAL ordem
+        TEXT ean
+        TEXT foto
+    }
+    recolhimento {
+        TEXT bubble_id PK
+        TEXT data
+        TEXT endereco_texto
+        TEXT fornecedor
+        TEXT telefone_do_fornecedor
+        TEXT objeto
+        TEXT motorista_id FK
+        TEXT rota_id FK
+        TEXT veiculo_id FK
+        TEXT motivo_da_nao_colheta
+        INTEGER recolhido
+        INTEGER comunicado
+    }
+    rota {
+        TEXT bubble_id PK
+        TEXT nome
+        TEXT regiao
+        REAL posicao
+        REAL quantidade
+        REAL hora_ideal_de_saida
+        REAL hora_teto
+        REAL diaria
+        REAL custo_estimado
+        TEXT data_rota_padrao
+        TEXT telefone
+    }
+    rota_do_dia {
+        TEXT bubble_id PK
+        TEXT pessoa_id FK
+    }
+    rota_do_dia_cliente {
+        TEXT rota_do_dia_id PK, FK
+        TEXT cliente_id PK, FK
+        INTEGER ordem
+    }
+    sync_estado {
+        INTEGER id PK
+        TEXT pacote_id FK
+        TEXT cursor_sync
+        TEXT ultimo_evento_confirmado_id
+        TEXT atualizado_em
+    }
+    tipo_caixa {
+        TEXT codigo PK
+        TEXT descricao
+    }
+    validade_carteira {
+        TEXT bubble_id PK
+        TEXT motorista_id FK
+        TEXT data_de_validade
+        TEXT data_de_aviso_1
+        TEXT data_aviso_2
+        INTEGER aviso_1_ok
+        INTEGER aviso_2_ok
+    }
+    veiculo {
+        TEXT bubble_id PK
+        TEXT placa
+        TEXT marca
+        TEXT modelo
+        TEXT modulo
+        TEXT cor
+        TEXT ano_de_fabricacao
+        REAL capacidade_de_carga
+        REAL cubagem_litros
+        TEXT empresa_ou_produtor_id
+        TEXT id_rastreador
+        TEXT matricula_sap
+        REAL preventiva_a_cada_kms
+        TEXT tipo_bau
+        TEXT status
+        TEXT tipo_de_movimentacao
+        TEXT rota_id FK
+    }
+
+    %% Relações confirmadas (FK no DDL). Linha contínua = identificadora (PK), pontilhada = não identificadora.
+    evento_pendente |o..o{ arquivo_pendente : "evento_id"
+    parceiro |o..o{ check_list_bus : "motorista_id"
+    veiculo |o..o{ check_out : "veiculo_id"
+    rota |o..o{ check_out : "rota_id"
+    parceiro |o..o{ check_out : "ajudante_id"
+    parceiro |o..o{ check_out : "motorista_id"
+    checklist_item ||--o{ check_out_item : "item_codigo"
+    check_out ||--o{ check_out_item : "check_out_id"
+    endereco |o..o{ conta_corrente : "endereco_check_id"
+    parceiro |o..o{ conta_corrente : "cliente_id"
+    parceiro |o..o{ conta_corrente : "ajudante_id"
+    parceiro |o..o{ conta_corrente : "motorista_id"
+    rota |o..o{ conta_corrente : "rota_id"
+    tipo_caixa ||--o{ conta_corrente_caixa : "tipo_caixa_codigo"
+    conta_corrente ||--o{ conta_corrente_caixa : "conta_corrente_id"
+    veiculo |o..o{ controle_assinatura : "veiculo_do_dia_id"
+    rota |o..o{ controle_assinatura : "rota_id"
+    parceiro |o..o{ controle_assinatura : "cliente_id"
+    tipo_caixa ||--o{ divergencia_caixa : "tipo_caixa_codigo"
+    divergencia_chegada ||--o{ divergencia_caixa : "divergencia_id"
+    parceiro |o..o{ divergencia_chegada : "ajudante_id"
+    parceiro |o..o{ divergencia_chegada : "cliente_id"
+    fim_de_rota |o..o{ escala : "fim_de_rota_id"
+    veiculo |o..o{ escala : "veiculo_id"
+    rota |o..o{ escala : "rota_id"
+    parceiro |o..o{ escala : "ajudante_id"
+    parceiro |o..o{ escala : "motorista_id"
+    pacote_dados ||..o{ evento_pendente : "pacote_id"
+    veiculo |o..o{ fim_de_rota : "veiculo_id"
+    rota |o..o{ fim_de_rota : "rota_id"
+    parceiro |o..o{ fim_de_rota : "ajudante_id"
+    parceiro |o..o{ fim_de_rota : "motorista_id"
+    check_list_bus |o..o{ lista_check_list_bus : "check_list_bus_id"
+    veiculo |o..o{ lista_check_list_bus : "onibus_id"
+    lista_check_list_bus ||--o{ lista_check_list_bus_foto : "lista_check_list_bus_id"
+    endereco |o..o{ parceiro : "endereco_id"
+    rota |o..o{ pedido_cliente : "rota_id"
+    produto |o..o{ pedido_cliente : "produto_id"
+    parceiro |o..o{ pedido_cliente : "cliente_id"
+    pacote_dados ||..o{ ponto_gps : "pacote_id"
+    endereco |o..o{ posicao_geografica : "endereco_id"
+    parceiro |o..o{ posicao_geografica : "pessoa_id"
+    parceiro |o..o{ posicao_geografica : "cliente_id"
+    veiculo |o..o{ recolhimento : "veiculo_id"
+    rota |o..o{ recolhimento : "rota_id"
+    parceiro |o..o{ recolhimento : "motorista_id"
+    parceiro |o..o{ rota_do_dia : "pessoa_id"
+    parceiro ||--o{ rota_do_dia_cliente : "cliente_id"
+    rota_do_dia ||--o{ rota_do_dia_cliente : "rota_do_dia_id"
+    pacote_dados |o..o{ sync_estado : "pacote_id"
+    parceiro |o..o{ validade_carteira : "motorista_id"
+    rota |o..o{ veiculo : "rota_id"
