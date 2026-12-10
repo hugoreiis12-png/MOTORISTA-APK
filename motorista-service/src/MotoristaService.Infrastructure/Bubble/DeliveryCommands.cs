@@ -14,22 +14,6 @@ internal static class DeliveryCommands
         return [BubbleCommand.Modify(BubbleTypes.CurrentAccount, id, fields.Build())];
     }
 
-    public static IReadOnlyList<BubbleCommand> DeliveryConfirmed(PayloadReader payload, SyncEvent syncEvent)
-    {
-        var id = payload.Id("conta_corrente_id");
-        var fields = new FieldSet()
-            .Set("confirmação do motorista", true)
-            .Set("data e hora de entrega", payload.Date("entregue_em") ?? syncEvent.OccurredAt)
-            .Set("hora de descarga", payload.Date("descarga_em"))
-            .Set("distância", payload.Number("distancia"))
-            .Set("Observações e placa", payload.Text("observacoes"))
-            .Set("foto", payload.Text("foto_url"))
-            .Set("URL FOTO", payload.Text("foto_url"))
-            .Set("audio", payload.Text("audio_url"));
-        SetBoxes(payload, fields);
-        return [BubbleCommand.Modify(BubbleTypes.CurrentAccount, id, fields.Build())];
-    }
-
     public static IReadOnlyList<BubbleCommand> ArrivalDivergence(PayloadReader payload, SyncEvent syncEvent)
     {
         var fields = new FieldSet()
@@ -41,7 +25,7 @@ internal static class DeliveryCommands
     }
 
     // "caixas": { "bandeja": 3, "maloqueira": 1 }
-    private static void SetBoxes(PayloadReader payload, FieldSet fields)
+    public static void SetBoxes(PayloadReader payload, FieldSet fields)
     {
         if (payload.Object("caixas") is not { } boxes)
             return;

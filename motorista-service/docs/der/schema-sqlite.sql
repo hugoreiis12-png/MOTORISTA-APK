@@ -175,18 +175,14 @@ CREATE TABLE IF NOT EXISTS veiculo (
   rota_id TEXT REFERENCES rota (bubble_id)   -- rota
 );
 
--- ===== Rota do dia (lida pela página; montada pelo backend rota_do_dia_do_motorista) =====
+-- ===== Clientes do popup de retorno (todos os da conta, como na página) =====
 
-CREATE TABLE IF NOT EXISTS rota_do_dia (
-  bubble_id TEXT PRIMARY KEY,                -- rota do dia do cadastro de parceiros e usuario
-  pessoa_id TEXT REFERENCES parceiro (bubble_id) -- pessoa (motorista)
-);
-
-CREATE TABLE IF NOT EXISTS rota_do_dia_cliente (
-  rota_do_dia_id TEXT NOT NULL REFERENCES rota_do_dia (bubble_id),
-  cliente_id TEXT NOT NULL REFERENCES parceiro (bubble_id), -- clientes (lista)
-  ordem INTEGER NOT NULL,                    -- posição na lista do Bubble (ordem de visita)
-  PRIMARY KEY (rota_do_dia_id, cliente_id)
+CREATE TABLE IF NOT EXISTS cliente_retorno (
+  cliente_id TEXT PRIMARY KEY,               -- cadastro de parceiros e usuários (sem FK: nem todos vêm em parceiro)
+  codigo TEXT,                               -- código
+  nome TEXT,                                 -- Nome
+  latitude REAL,                             -- endereço (lat), para o limite de 2 km
+  longitude REAL                             -- endereço (lng)
 );
 
 -- ===== Escala, fim de rota, check-out =====

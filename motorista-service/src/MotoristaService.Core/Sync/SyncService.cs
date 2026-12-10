@@ -1,3 +1,4 @@
+using System.Collections.Concurrent;
 using MotoristaService.Core.Integration;
 using MotoristaService.Core.Offline;
 using MotoristaService.Core.Tenancy;
@@ -11,6 +12,7 @@ public sealed class SyncService(
     TimeProvider clock)
 {
     private readonly PackageGate _gate = new(sealer, clock);
+    private readonly ConcurrentDictionary<Guid, byte> _running = new();
 
     public async Task<SyncPushResult> PushAsync(
         TenantContext context,
@@ -29,6 +31,23 @@ public sealed class SyncService(
 
         var results = await ProcessInOrderAsync(context, access.Package!, batch.Events, cancellationToken);
         return new SyncPushAccepted(results);
+    }
+
+    // Evento avulso de quem está online. Clique duplo não pode criar dois registros: o segundo espera o primeiro.
+    public async Task<SyncEventResult> ApplyOnlineAsync(
+        TenantContext context, OfflinePackage package, SyncEvent syncEvent, CancellationToken cancellationToken)
+    {
+        if (!_running.TryAdd(syncEvent.Id, 0))
+            return new SyncEventResult(syncEvent.Id, SyncEventStatus.Pending, SyncRejectionReasons.AlreadyRunning);
+
+        try
+        {
+            return await ProcessEventAsync(context, package, syncEvent, cancellationToken);
+        }
+        finally
+        {
+            _running.TryRemove(syncEvent.Id, out _);
+        }
     }
 
     private async Task<List<SyncEventResult>> ProcessInOrderAsync(
@@ -86,7 +105,7 @@ public sealed class SyncService(
         var outcome = await bubble.ApplyAsync(syncEvent, context, package, cancellationToken);
         return outcome.Status switch
         {
-            BubbleApplyStatus.Applied => await MarkAsync(syncEvent.Id, LedgerState.Applied, SyncEventStatus.Accepted, null, cancellationToken),
+            BubbleApplyStatus.Applied => await MarkAsync(syncEvent.Id, LedgerState.Applied, SyncEventStatus.Accepted, outcome.Reason, cancellationToken),
             BubbleApplyStatus.Rejected => await MarkAsync(syncEvent.Id, LedgerState.Rejected, SyncEventStatus.Rejected, outcome.Reason, cancellationToken),
             _ => new SyncEventResult(syncEvent.Id, SyncEventStatus.Pending, outcome.Reason),
         };

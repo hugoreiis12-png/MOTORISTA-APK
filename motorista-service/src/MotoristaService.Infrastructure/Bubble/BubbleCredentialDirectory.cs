@@ -4,7 +4,7 @@ using MotoristaService.Infrastructure.Security;
 
 namespace MotoristaService.Infrastructure.Bubble;
 
-// Busca o usuário no cadastro de parceiros pelo CPF. Mais de um resultado conta como não encontrado.
+// Busca o usuário no cadastro de parceiros pelo CPF ou pelo id. Mais de um resultado conta como não encontrado.
 public sealed class BubbleCredentialDirectory(BubbleDataApiClient client, BubbleHasher hasher) : ICredentialDirectory
 {
     private const int MaxMatches = 2;
@@ -12,14 +12,16 @@ public sealed class BubbleCredentialDirectory(BubbleDataApiClient client, Bubble
     // Sem este filtro, clientes e produtores do mesmo cadastro entrariam como motorista.
     private const string DriverPermission = "Logística básico";
 
-    public async Task<CredentialLookup> FindByCpfAsync(string cpfDigits, CancellationToken cancellationToken)
+    // "Cpf" é cifrado no Bubble; a busca é pelo hash em "doc", como na página de login.
+    public Task<CredentialLookup> FindByCpfAsync(string cpfDigits, CancellationToken cancellationToken) =>
+        FindAsync(BubbleConstraint.EqualTo("doc", hasher.Hash(CpfFormat.Mask(cpfDigits))), cancellationToken);
+
+    public Task<CredentialLookup> FindByIdAsync(string bubbleUserId, CancellationToken cancellationToken) =>
+        FindAsync(BubbleConstraint.EqualTo("_id", bubbleUserId), cancellationToken);
+
+    private async Task<CredentialLookup> FindAsync(BubbleConstraint identity, CancellationToken cancellationToken)
     {
-        // "Cpf" é cifrado no Bubble; a busca é pelo hash em "doc", como na página de login.
-        BubbleConstraint[] constraints =
-        [
-            BubbleConstraint.EqualTo("doc", hasher.Hash(CpfFormat.Mask(cpfDigits))),
-            BubbleConstraint.EqualTo("permissão", DriverPermission),
-        ];
+        BubbleConstraint[] constraints = [identity, BubbleConstraint.EqualTo("permissão", DriverPermission)];
         var matches = await client.SearchAllAsync(BubbleTypes.Partner, constraints, MaxMatches, cancellationToken);
         if (matches is null)
             return new CredentialUnavailable("bubble_indisponivel");

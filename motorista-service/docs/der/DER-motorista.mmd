@@ -320,14 +320,12 @@ erDiagram
         TEXT data_rota_padrao
         TEXT telefone
     }
-    rota_do_dia {
-        TEXT bubble_id PK
-        TEXT pessoa_id FK
-    }
-    rota_do_dia_cliente {
-        TEXT rota_do_dia_id PK, FK
-        TEXT cliente_id PK, FK
-        INTEGER ordem
+    cliente_retorno {
+        TEXT cliente_id PK
+        TEXT codigo
+        TEXT nome
+        REAL latitude
+        REAL longitude
     }
     sync_estado {
         INTEGER id PK
@@ -416,9 +414,6 @@ erDiagram
     veiculo |o..o{ recolhimento : "veiculo_id"
     rota |o..o{ recolhimento : "rota_id"
     parceiro |o..o{ recolhimento : "motorista_id"
-    parceiro |o..o{ rota_do_dia : "pessoa_id"
-    parceiro ||--o{ rota_do_dia_cliente : "cliente_id"
-    rota_do_dia ||--o{ rota_do_dia_cliente : "rota_do_dia_id"
     pacote_dados |o..o{ sync_estado : "pacote_id"
     parceiro |o..o{ validade_carteira : "motorista_id"
     rota |o..o{ veiculo : "rota_id"

@@ -8,6 +8,8 @@ public sealed class FakeBubble : HttpMessageHandler
 {
     public List<JsonObject> Rows { get; } = [];
     public List<string> Searches { get; } = [];
+    public List<string> Patches { get; } = [];
+    public HttpStatusCode? FailPatches { get; set; }
     public bool LoseNextPostResponse { get; set; }
     public bool FailSearches { get; set; }
     public int BulkLimit { get; set; } = int.MaxValue;
@@ -17,10 +19,19 @@ public sealed class FakeBubble : HttpMessageHandler
         if (request.Method == HttpMethod.Get)
             return Search(Uri.UnescapeDataString(request.RequestUri!.AbsoluteUri).Replace("\\u002B", "+"));
 
+        if (request.Method == HttpMethod.Patch)
+            return Patch(request.RequestUri!.Segments[^1], JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject());
+
         var lines = (await request.Content!.ReadAsStringAsync(cancellationToken)).Split('\n');
         var isBulk = request.RequestUri!.AbsolutePath.EndsWith("/bulk");
         var accepted = lines.Take(isBulk ? BulkLimit : 1).ToList();
-        Rows.AddRange(accepted.Select(line => StoreFile(JsonNode.Parse(line)!.AsObject())));
+        var type = Uri.UnescapeDataString(request.RequestUri!.Segments[isBulk ? ^2 : ^1]).TrimEnd('/');
+        foreach (var row in accepted.Select(line => StoreFile(JsonNode.Parse(line)!.AsObject())))
+        {
+            row["_tipo"] = type;
+            Rows.Add(row);
+        }
+
         if (LoseNextPostResponse)
         {
             LoseNextPostResponse = false;
@@ -39,14 +50,29 @@ public sealed class FakeBubble : HttpMessageHandler
         var json = url[(url.IndexOf("constraints=", StringComparison.Ordinal) + 12)..url.IndexOf("&cursor", StringComparison.Ordinal)];
         var constraints = JsonNode.Parse(json)!.AsArray();
         // Como no Bubble: filtrar por referência a um registro apagado é erro 400.
-        if (constraints.Any(c => (string?)c!["key"] == "rota" && c["value"]!.AsArray().Any(id => Rows.All(row => !JsonNode.DeepEquals(row["_id"], id)))))
+        if (constraints.Any(c => (string?)c!["key"] == "rota" && c["value"] is JsonArray ids && ids.Any(id => Rows.All(row => !JsonNode.DeepEquals(row["_id"], id)))))
             return new HttpResponseMessage(HttpStatusCode.BadRequest);
 
         var matches = Rows.Where(row => (row["_tipo"] is null || url.Contains($"/obj/{row["_tipo"]}?")) && constraints.All(c => Matches(row[(string)c!["key"]!], c)));
+        if (url.Contains("descending=true"))
+            matches = matches.OrderByDescending(row => DateTimeOffset.Parse((string)row["Created Date"]!)).Take(1);
+
         return Ok(new JsonObject
         {
             ["response"] = new JsonObject { ["results"] = new JsonArray(matches.Select(m => m.DeepClone()).ToArray()), ["remaining"] = 0 },
         }.ToJsonString());
+    }
+
+    private HttpResponseMessage Patch(string id, JsonObject changes)
+    {
+        Patches.Add(id);
+        if (FailPatches is { } status)
+            return new HttpResponseMessage(status);
+
+        var row = Rows.Single(candidate => (string?)candidate["_id"] == id);
+        foreach (var (field, value) in changes)
+            row[field] = value?.DeepClone();
+        return new HttpResponseMessage(HttpStatusCode.NoContent);
     }
 
     // Como no Bubble: o arquivo enviado em base64 vira uma URL sem protocolo.
@@ -63,6 +89,8 @@ public sealed class FakeBubble : HttpMessageHandler
         "in" => constraint["value"]!.AsArray().Any(value => JsonNode.DeepEquals(field, value)),
         "not equal" => !JsonNode.DeepEquals(field, constraint["value"]),
         "greater than" => field is null || DateTimeOffset.Parse((string)field!) > DateTimeOffset.Parse((string)constraint["value"]!),
+        "less than" => field is null || DateTimeOffset.Parse((string)field!) < DateTimeOffset.Parse((string)constraint["value"]!),
+        "is_not_empty" => field is not null,
         _ => true,
     };
 

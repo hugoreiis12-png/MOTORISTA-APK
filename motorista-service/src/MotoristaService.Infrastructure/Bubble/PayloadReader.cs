@@ -45,6 +45,18 @@ internal sealed class PayloadReader(JsonElement payload)
         return items.Where(item => item.ValueKind == JsonValueKind.String).Select(item => item.GetString()!).ToList();
     }
 
+    // A câmera da página devolve a URL sem protocolo ("//...").
+    public string? HttpsUrl(string name)
+    {
+        var text = Text(name);
+        if (string.IsNullOrWhiteSpace(text))
+            return null;
+
+        var full = text.StartsWith("//", StringComparison.Ordinal) ? $"https:{text}" : text;
+        Require(Uri.TryCreate(full, UriKind.Absolute, out var url) && url.Scheme == Uri.UriSchemeHttps);
+        return full;
+    }
+
     public JsonElement? Object(string name) =>
         Get(name) is { ValueKind: JsonValueKind.Object } element ? element : null;
 

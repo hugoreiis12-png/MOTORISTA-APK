@@ -8,6 +8,7 @@ using MotoristaService.Core.Offline;
 using MotoristaService.Core.Pull;
 using MotoristaService.Core.Statement;
 using MotoristaService.Core.Sync;
+using MotoristaService.Core.Web;
 using MotoristaService.Infrastructure.Bubble;
 using MotoristaService.Infrastructure.Bubble.Shift;
 using MotoristaService.Infrastructure.InMemory;
@@ -44,6 +45,7 @@ public static class AdapterRegistration
             services.AddSingleton<IFileStore, InMemoryFileStore>();
             services.AddSingleton<IStatementSource, InMemoryStatementSource>();
             services.AddSingleton<ICredentialDirectory, InMemoryCredentialDirectory>();
+            services.AddSingleton<IEventScopeSource, InMemoryEventScope>();
             return;
         }
 
@@ -60,6 +62,7 @@ public static class AdapterRegistration
         services.AddSingleton<IFileStore, BubbleFileStore>();
         services.AddSingleton<IStatementSource, BubbleStatementSource>();
         services.AddSingleton<ICredentialDirectory, BubbleCredentialDirectory>();
+        services.AddSingleton<IEventScopeSource, BubbleEventScope>();
     }
 
     private static TenancyDefaults ReadTenancy(IConfiguration configuration) => new(

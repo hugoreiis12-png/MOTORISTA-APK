@@ -15,7 +15,7 @@ public sealed class PullService(IPackageSealer sealer, IShiftDataSource source, 
     public async Task<PullResult> PullAsync(TenantContext context, CancellationToken cancellationToken)
     {
         var now = clock.GetUtcNow();
-        var loaded = await source.LoadAsync(context, ShiftCalendar.DayOf(now), cancellationToken);
+        var loaded = await source.LoadAsync(context, ShiftCalendar.OperationalDayOf(now), cancellationToken);
         if (loaded is ShiftDataUnavailable unavailable)
             return new PullUnavailable(unavailable.Reason);
 

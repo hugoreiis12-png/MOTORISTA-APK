@@ -10,7 +10,6 @@ public static class BubbleEventMapper
     private static readonly IReadOnlyDictionary<string, Translate> Translators = new Dictionary<string, Translate>
     {
         [SyncEventTypes.CashBoxReturn] = DeliveryCommands.CashBoxReturn,
-        [SyncEventTypes.DeliveryConfirmed] = DeliveryCommands.DeliveryConfirmed,
         [SyncEventTypes.ArrivalDivergence] = DeliveryCommands.ArrivalDivergence,
         [SyncEventTypes.PickupDone] = RouteCommands.PickupDone,
         [SyncEventTypes.ReceiptDelivered] = RouteCommands.ReceiptDelivered,

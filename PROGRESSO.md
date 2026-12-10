@@ -16,8 +16,8 @@ Sistema de rotas e caixas dos motoristas da Comprover. Hoje ele é a página `mo
 | Tema | Decisão |
 |---|---|
 | Backend | Um micro-serviço .NET para a página web do Bubble e para o APK |
-| Foco atual | 100% no backend |
-| APK | React Native com expo-sqlite, integrado depois |
+| Foco atual | Fechar regras de negócio do backend e validar o app Android com a API |
+| APK | React Native com Expo e expo-sqlite; primeira integração implementada em `motorista-service-front/Motorista-APK-Front` |
 | Login | CPF e senha da base do Bubble, só para a permissão `Logística básico` |
 | Offline | No máximo 48h. Depois disso a API recusa (`409 pacote_expirado`) e o app mostra erro |
 | Bancos | Só Bubble e SQLite. **Sem Postgres**: o passo 8 do guia foi descartado |
@@ -29,13 +29,19 @@ Sistema de rotas e caixas dos motoristas da Comprover. Hoje ele é a página `mo
 ## 2. O que foi feito
 
 ### 2.1 Modelo de dados para o SQLite do APK (`motorista-service/docs/der/`)
-- `schema-sqlite.sql`: 30 tabelas e 52 FKs, validado. Tem:
+- `schema-sqlite.sql`: 29 tabelas e 49 FKs, validado. Tem:
   - tabelas locais do app: `pacote_dados`, `sync_estado`, `evento_pendente`, `arquivo_pendente`, `ponto_gps`;
   - catálogos: `tipo_caixa` (11) e `checklist_item` (28);
   - cópias das tabelas do Bubble.
 - `DER-motorista.mmd`: diagrama Mermaid (`erDiagram`), que pode ser importado no draw.io pelo menu Arranjar → Inserir → Mermaid.
 - `DER-motorista.md`: o que a página grava no Bubble, o mapeamento entre os dois bancos, as decisões e as pendências.
 - `apendice-campos.md`: campos de cada tipo do Bubble, conferidos no swagger e no design exportado.
+
+### 2.2 App `motorista-service-front/Motorista-APK-Front` (React Native/Expo)
+- O protótipo Vite foi migrado para React Native com Expo, preservando a proposta visual mobile.
+- Implementados login, pull/push com fila SQLite, GPS em lotes e extrato, com armazenamento local criptografado por SQLCipher e chave no SecureStore.
+- A validação de integração ficou limitada aos contratos atuais da API. B3, B7 e B9 ainda limitam os fluxos correspondentes; a sincronização é manual e o app precisa de development build/APK para validar SQLCipher.
+- `npm run typecheck` e `npx expo export --platform android` concluíram com sucesso. `expo install --check` não pôde ser executado por bloqueio de permissões/rede no ambiente.
 
 As escritas da página `motorista` no Bubble foram confirmadas pelo design exportado do editor:
 - conta corrente: cria e altera;
@@ -47,7 +53,7 @@ As escritas da página `motorista` no Bubble foram confirmadas pelo design expor
 - pedidos dos clientes: `url_entrega`;
 - validade carteira: avisos 1 e 2.
 
-### 2.2 Backend `motorista-service` (.NET 10, arquitetura hexagonal)
+### 2.3 Backend `motorista-service` (.NET 10, arquitetura hexagonal)
 - `MotoristaService.Core` não faz IO. Tem os serviços e as portas.
 - `MotoristaService.Infrastructure` tem os adaptadores para Bubble e memória.
 - `MotoristaService.Api` usa minimal APIs com JWT HS256.
@@ -58,8 +64,10 @@ Primeira entrega, que você escreveu e eu corrigi (17 erros de compilação reso
 - Cada lote tem no máximo 50 eventos.
 - As respostas usam `aceito`, `repetido`, `recusado` e `pendente`.
 - Nesse ponto ficou com 17 testes verdes.
+- **Clientes do retorno (B2):** o pull entrega `cliente_retorno` com todos os clientes da conta, como o popup da página: permissão `Cliente` e mesmo `Created By` do cadastro do motorista. No `version-test` são 3.831 para uma conta e 280 para a outra. A rota do dia saiu do pull e do SQLite: a página não a usa mais (o `PageLoaded` que a criava está desativado no test e no live).
+- **Registro de retorno (B1):** o evento `retorno_registrado` cria a conta corrente `E` e faz as baixas do botão "Registrar": posição com placa, canhotos do dia e a última saída `S` em aberto. Recusa a mais de 2 km do cliente, se a loja já lançou (`L`) ou se o cadastro está sem função. Testado no `version-test` em 10/12/2026, com motorista sem escala e cliente sem movimento: criou o `E` e a posição, e o reenvio não duplicou. Baixa de `S` e de canhotos, ajudante e rota só passaram com Bubble simulado.
 
-### 2.3 Guia das features novas: `motorista-service/docs/implementacao/PASSO-A-PASSO.md`
+### 2.4 Guia das features novas: `motorista-service/docs/implementacao/PASSO-A-PASSO.md`
 **Histórico: não seguir mais como referência.** O código do projeto já diverge do guia (seção 3). Os passos eram:
 
 | Passo | Feature |
@@ -77,7 +85,7 @@ Primeira entrega, que você escreveu e eu corrigi (17 erros de compilação reso
 
 ## 3. Estado atual do código
 
-Compila sem avisos e tem **41 testes verdes**. Commit `92589ce`, na branch `feature/api-motorista`, já enviada ao GitHub.
+Compila sem avisos e tem **80 testes verdes**. As mudanças de B1 a B7 ainda não foram commitadas.
 
 ### 3.1 Rotas
 "Testado no Bubble real" quer dizer no `version-test`, em 10/12/2026. O resto só passou nos testes automáticos, com um Bubble simulado.
@@ -86,7 +94,8 @@ Compila sem avisos e tem **41 testes verdes**. Commit `92589ce`, na branch `feat
 |---|---|---|
 | `POST /v1/auth/login` | CPF e senha, JWT de 48h | Sim |
 | `GET /v1/sync/pull` | Pacote do turno, assinado | Sim, com motorista sem escala |
-| `POST /v1/sync/push` | 9 tipos de evento, até 50 por lote | Só `divergencia_registrada`, com reenvio após reinício (não duplicou) |
+| `POST /v1/sync/push` | 11 tipos de evento, até 50 por lote | Só `divergencia_registrada`, com reenvio após reinício (não duplicou) |
+| `POST /v1/web/eventos` | Gravações da página, uma por clique, com a chave `X-Api-Key` | Não |
 | `POST /v1/gps/pontos` | Até 500 pontos por lote | Sim, com reenvio após reinício (não duplicou) |
 | `GET /v1/extrato` | Coletados em 16h e movimentos de 7 dias | Não |
 | `POST /v1/arquivos` | Fotos e áudio, até 10 MB | Não: falta criar o tipo no Bubble |
@@ -96,14 +105,18 @@ Compila sem avisos e tem **41 testes verdes**. Commit `92589ce`, na branch `feat
 - **Login:** `Cpf` é cifrado no Bubble. A busca é por `doc` = SHA-256(CPF com máscara + sufixo), e a senha usa o mesmo hash. O sufixo é segredo: `Bubble:HashSuffix`.
 - **Criações:** divergência, checklist do ônibus, GPS e arquivos gravam `evento_id` e consultam por ele antes de criar. `identificação unica` não serve de chave: a página `logistica` a usa para ligar a divergência à conta corrente.
 - **Pacote offline:** o servidor não guarda pacotes. O pull devolve `pacote` (conteúdo + HMAC, chave derivada de `Auth:SigningKey`), e push e GPS o enviam de volta. Trocar a `Auth:SigningKey` invalida os pacotes em uso.
-- **Conta corrente no pull:** a janela começa às 16h da véspera, como na página.
+- **Dia da operação:** vira às 16h, como na página. O pull traz a escala como motorista ou ajudante, desde a véspera, e as saídas dos clientes com canhoto, mesmo lançadas para outro motorista.
+- **Entrega (`entrega_confirmada`):** é por cliente. Payload: `cliente_id`, `latitude`, `longitude`, `foto_url` (obrigatória se houver saída `S` em aberto), `conferido` (caixas contadas diferente) e `observacoes`. Confirma as saídas do dia, os canhotos e a foto dos pedidos. Se a contagem mudou, grava a divergência e ajusta a última saída.
 - **Rota apagada:** uma escala que aponta para rota excluída não derruba mais o pull.
 - **Extrato:** regras do grupo `extrato_motorista`. Não aplica o filtro `Created By`, que depende da sessão do navegador.
-- **Arquivos:** um registro `arquivo_motorista` por arquivo. A URL é pública para quem tiver o link.
+- **Canhoto (`canhoto_fotografado`):** payload `foto_url` e `controle_assinatura_id`, ou `nota` e `cnpj_emissor`. Grava a foto em `url da autenticação` e marca `assinado`. Nota não encontrada vira um `erro nota` e o evento volta aceito com o aviso `nota_nao_encontrada`.
+- **Página web:** o API Connector do Bubble chama `/v1/web/eventos` com a chave `Web:ApiKey`, sem login nem pacote. A API confere no Bubble se o motorista está ativo e pode alterar o registro. Passo a passo em `motorista-service/docs/web/API-CONNECTOR.md`.
+- **Fotos:** ficam onde a página já grava: entrega em `URL FOTO` (conta corrente) e `url_entrega` (pedido); canhoto em `url da autenticação`. A página envia a foto ao Bubble e manda só a URL para a API.
+- **Arquivos (`/v1/arquivos`):** fica para a fase do APK. Hoje depende do tipo `arquivo_motorista`, que não será criado agora.
 - **Testes automáticos:** rodam no ambiente `Testing`, que não carrega os user-secrets. Assim nunca chamam o Bubble real.
 
 ### 3.3 Alterações feitas no Bubble (só no `version-test`)
-- `evento_id` (texto) em `divergencia na chegada`, `lista_de_check_list_bus` e `posição geografica`.
+- `evento_id` (texto) em `divergencia na chegada`, `lista_de_check_list_bus`, `posição geografica` e `conta corrente`.
 - `registrado_em` (data) em `posição geografica`.
 
 ## 4. Pendências
@@ -113,15 +126,15 @@ Comparação entre os eventos da API e o que as páginas gravam hoje (design de 
 
 | # | Prioridade | Tema | O que falta |
 |---|---|---|---|
-| B1 | Alta | Retorno de caixa | A página **cria** uma conta corrente `E` (cliente, rota, caixas, motivo da não coleta, ajudante etc.). A API só altera uma existente, então não registra coleta nova |
-| B2 | Alta | Rota do dia | É criada pelo workflow `rota_do_dia_do_motorista`, disparado ao abrir a página. Só com o APK, pode não existir na hora do pull |
-| B3 | Alta | Entrega | Faltam a marca `Alteração`, a confirmação da loja e o endereço (`Check`) |
-| B4 | Média | Divergência | Faltam `Reclamante` e `passo anterior` |
-| B5 | Média | Check-in e check-out no cliente | Não existem na API (posição com cliente e tipo `C`/`S`) |
-| B6 | Média | GPS | Não grava a placa |
-| B7 | Média | Leitor de canhotos (`LEITOR MOTORISTA`) | Mapear e implementar coleta, fotos, erro de nota e e-mails |
-| B8 | Média | Ônibus | Marcar o checklist como feito, início e fim de viagem, e dados de ônibus no pull |
-| B9 | Média | Arquivos | Criar no `version-test` o tipo `arquivo_motorista`: `evento_id` (texto), `arquivo` (file) e `motorista` (cadastro de parceiros e usuários), exposto na Data API. Sem ele o upload responde 503 |
+| B1 | Alta | Retorno de caixa | A API grava como `admin_user_comprover_test`. Para as telas enxergarem o retorno, ela preenche `cnpj da empresa que lançou` com o CNPJ da conta, como pede a regra de privacidade. Conferido no "Extrato por período" da `logistica` em 10/12/2026. Buscas que filtram por `Created By` (22 de 174 na `logistica`) continuam sem mostrar. Falta também testar com escala, `S` em aberto e canhotos |
+| B2 | Média | Clientes do retorno | Funciona no `version-test`: 3.831 clientes. O pull levou 22,7 s com 48 leituras seguidas; falta reduzir |
+| B3 | Média | Entrega | Testada no `version-test` em 10/12/2026: saída, divergência, canhoto entregue, foto no pedido e reenvio sem duplicar. Falta o endereço `Check`. A regra `FOOD`, em que a página transfere a saída para o cliente `BATATAZS`, foi adiada |
+| B4 | Média | Divergência | Gravada junto com a entrega, com `Reclamante` e `passo anterior`. A privacidade do tipo só mostra registros a quem os criou, então as telas não veem os criados pela API |
+| B5 | — | Check-in e check-out no cliente | Descartado: nenhum botão da página abre esse popup. A confirmação do retorno lançado pela loja (`L`) também está fora: 7 registros, o último de setembro de 2024 |
+| B6 | — | GPS | Feito: grava a placa da última escala. Só testado com Bubble simulado |
+| B7 | Alta | Leitor de canhotos (`LEITOR MOTORISTA`) | Testado no `version-test` em 10/12/2026: foto no canhoto, nota não encontrada e reenvio sem duplicar. Faltam os e-mails de erro de nota. A privacidade de `erro nota` só mostra registros a quem os criou: ajustar antes de migrar o botão |
+| B8 | Adiado | Ônibus | Fora do escopo por enquanto: checklist, início e fim de viagem, e dados de ônibus no pull |
+| B9 | Baixa | Arquivos no APK | Adiado para a fase do APK, junto com a câmera (Expo): enviar a foto do aparelho e gravar nos mesmos campos da página |
 | B10 | Média | Testes no Bubble real | Pull com escala, eventos que alteram registros, checklist, upload e extrato |
 | B11 | Baixa | Página `motorista` | Identificar 10 ações de plugin, 1 `DeleteListOfThings` e o papel do tipo `agenda` |
 | B12 | Baixa | Multi-tenant | Organização, operação e filial são fixas na configuração. Pode esperar enquanto houver uma só operação |
@@ -130,35 +143,36 @@ Comparação entre os eventos da API e o que as páginas gravam hoje (design de 
 
 | # | Prioridade | Tema | O que falta |
 |---|---|---|---|
-| I1 | Alta | Deploy | Dockerfile, HTTPS, segredos no servidor e ambiente de teste publicado. Hoje a API só roda no Mac |
+| I1 | Alta | Deploy | Stack do Portainer na VM interna, com Cloudflare Tunnel próprio. Passo a passo em `motorista-service/deploy/PUBLICAR.md`. Um clone limpo compila e passa nos testes; a imagem Docker ainda não foi construída. Falta enviar o código ao GitHub, criar o túnel e subir a stack |
 | I2 | Alta | Logs e auditoria | Logs estruturados, id por requisição, métricas e tratamento de erro não previsto |
 | I3 | Alta | Limite de login | É por IP de conexão. Atrás de um proxy, todos dividiriam as mesmas 10 tentativas por minuto |
 | I4 | Alta | Revogação | Motorista desativado continua com acesso por até 48h |
 | I5 | Alta | CI | `.github/workflows/esteira-ci.yml` foi gerado, mas ainda não commitado. Precisa de dois ajustes: .NET `10.0.x` (está `8.0.x`) e o caminho `motorista-service/MotoristaService.slnx` nos comandos `dotnet` |
-| I6 | Média | CORS | Liberar o domínio do Bubble para a página web chamar a API |
+| I6 | — | CORS | Não é necessário: quem chama a API é o servidor do Bubble, pelo API Connector |
 | I7 | Média | Health check | Verificar também o acesso ao Bubble |
 | I8 | Média | Documentação da API | OpenAPI |
 | I9 | Média | Rollback | Chave de ativação por fluxo e procedimento testado |
 | I10 | Média | Live | Levar os campos da seção 3.3 e o tipo `arquivo_motorista` ao live antes de usar `Bubble:UseLiveVersion=true` |
 
 ### 4.3 Dependem da operação
+- **Função dos motoristas:** no `version-test`, 214 dos 425 cadastros `Logística básico` estão sem `função`. Como na página, eles não conseguem registrar retorno.
 - **Cadastros:** no export de 07/12/2026, 4 motoristas tinham documento repetido e 2 tinham senha sem hash. Eles não conseguem entrar até a correção.
 - **Credencial exposta:** os workflows `login` e `login_nativo` do Bubble guardam um e-mail e uma senha como dado de exemplo. Trocar a senha, se ainda valer, e apagar o exemplo.
 - **Distribuição do APK:** Play Store ou MDM.
 
 ### 4.4 Ajustes no README da plataforma
 - O README põe um worker .NET lendo a fila offline (X-Boost). Essa fila fica no SQLite do celular, onde o servidor não alcança: quem monta os lotes é o APK.
-- Login, limite offline, tecnologia do APK e armazenamento de arquivos já foram decididos e ainda constam como pendentes.
+- A integração inicial do APK já existe; permanecem pendentes as regras listadas em B1–B8, validação em aparelho físico, sincronização em segundo plano e distribuição. O README ainda precisa refletir essas decisões e limites.
 
 ## 5. Próximos passos
 1. **Corrigir o CI (I5)**, para validar cada mudança daqui em diante.
-2. **Completar as regras principais:** B1, B2 e B3.
-3. **Fechar arquivos e testes reais:** B9 e B10. Precisa de uma escala de teste no `version-test`, com rota, veículo e conta corrente.
-4. **Completar as demais regras:** B4 a B8.
-5. **Preparar para produção:** I2, I3, I4, I6 e I7.
-6. **Publicar em ambiente de teste (I1).** A VPS que já roda o serviço de exportação é uma opção.
+2. **Testar o retorno (B1)** com escala, `S` em aberto e canhotos. Entrega e foto do canhoto já foram testadas.
+3. **Ligar a página web à API:** a rota está pronta; falta publicar a API em HTTPS (I1) e configurar o API Connector. Fechar também os testes reais (B10). Precisa de uma escala de teste no `version-test`, com rota, veículo e conta corrente.
+4. **Completar as demais regras:** e-mails e privacidade de B4 e B7.
+5. **Preparar para produção:** I2, I3, I4 e I7.
+6. **Publicar em ambiente de teste (I1):** VM interna com Cloudflare Tunnel. Vem antes do passo 3.
 7. **Migrar um fluxo da página web para a API**, com rollback (I9). É o que o README exige para a primeira entrega (seção 23).
-8. **Começar o APK** em React Native com expo-sqlite, seguindo as regras da fila em `docs/der/DER-motorista.md`.
+8. **Validar o app em aparelho/emulador com a API**, gerar development build com SQLCipher e concluir os contratos B1–B8 antes de ampliar os fluxos.
 
 ## 6. Como rodar
 Testes, a partir da raiz do repositório:
@@ -183,6 +197,7 @@ Para usar o Bubble, configure também em user-secrets:
 | `Bubble:AppUrl` | `https://comprover.bubbleapps.io` |
 | `Bubble:ApiToken` | Token da Data API (segredo) |
 | `Bubble:HashSuffix` | Sufixo fixo do workflow `logar_encriptografado` (segredo) |
+| `Web:ApiKey` | Chave da página no API Connector, com pelo menos 32 caracteres (segredo). Sem ela, `/v1/web/eventos` recusa tudo |
 
 - Segredos ficam só em user-secrets ou variáveis de ambiente, nunca no `appsettings.json`.
 - O `nuget.config` local existe porque a máquina não tinha nenhuma fonte NuGet configurada.

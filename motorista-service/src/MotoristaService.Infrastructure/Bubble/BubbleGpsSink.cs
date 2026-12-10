@@ -20,7 +20,21 @@ public sealed class BubbleGpsSink(BubbleDataApiClient client) : IGpsSink
         if (existing is null)
             return new GpsWriteResult(false, "bubble_sem_resposta");
 
-        var rows = points.Select(point => ToRow(context, batchId, point)).ToList();
+        if (existing.Count >= points.Count)
+            return new GpsWriteResult(true);
+
+        string? plate;
+        try
+        {
+            var lookup = new BubbleLookup(client, batchId, points.Max(point => point.RecordedAt), cancellationToken);
+            plate = await lookup.PersonPlateAsync(context.BubbleUserId);
+        }
+        catch (BubbleReadException ex)
+        {
+            return new GpsWriteResult(false, ex.Message);
+        }
+
+        var rows = points.Select(point => ToRow(context, batchId, point, plate)).ToList();
         RemoveWritten(rows, existing);
         if (rows.Count == 0)
             return new GpsWriteResult(true);
@@ -44,10 +58,11 @@ public sealed class BubbleGpsSink(BubbleDataApiClient client) : IGpsSink
         written.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String && value.GetString() == (string?)row[field];
 
     // latitude/longetude são texto no Bubble; "longetude" é a grafia do campo.
-    private static IReadOnlyDictionary<string, object?> ToRow(TenantContext context, Guid batchId, GpsPoint point) =>
+    private static IReadOnlyDictionary<string, object?> ToRow(TenantContext context, Guid batchId, GpsPoint point, string? plate) =>
         new FieldSet()
             .Set(BubbleTypes.EventIdField, batchId.ToString())
             .Set("pessoa", context.BubbleUserId)
+            .Set("placa", plate)
             .Set("latitude", point.Latitude.ToString(CultureInfo.InvariantCulture))
             .Set("longetude", point.Longitude.ToString(CultureInfo.InvariantCulture))
             .Set("velocidade atual", point.Speed)

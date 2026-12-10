@@ -7,14 +7,14 @@ namespace MotoristaService.Infrastructure.Bubble.Shift;
 internal sealed class ShiftRows
 {
     public IReadOnlyList<JsonElement> Schedules { get; init; } = [];
-    public IReadOnlyList<JsonElement> DailyRoutes { get; init; } = [];
-    public IReadOnlyList<JsonElement> Accounts { get; init; } = [];
+    public IReadOnlyList<JsonElement> Accounts { get; set; } = [];
     public IReadOnlyList<JsonElement> Pickups { get; init; } = [];
     public IReadOnlyList<JsonElement> Licenses { get; init; } = [];
     public IReadOnlyList<JsonElement> Signatures { get; set; } = [];
     public IReadOnlyList<JsonElement> Orders { get; set; } = [];
     public IReadOnlyList<JsonElement> RouteEnds { get; set; } = [];
     public IReadOnlyList<JsonElement> Partners { get; set; } = [];
+    public IReadOnlyList<JsonElement> ReturnCustomers { get; set; } = [];
     public IReadOnlyList<JsonElement> Routes { get; set; } = [];
     public IReadOnlyList<JsonElement> Vehicles { get; set; } = [];
     public IReadOnlyList<JsonElement> Products { get; set; } = [];
@@ -32,7 +32,7 @@ internal sealed class ShiftRows
     {
         var ids = Collect(
             (Schedules, "Motorista"), (Schedules, "ajudante"), (RouteEnds, "motorista"), (RouteEnds, "ajudante"),
-            (DailyRoutes, "pessoa"), (DailyRoutes, "clientes"), (Accounts, "motorista"), (Accounts, "ajudante"),
+            (Accounts, "motorista"), (Accounts, "ajudante"),
             (Accounts, "cliente/produtor"), (Pickups, "MOTORISTA"), (Signatures, "CLIENTE/FORNECEDOR"),
             (Orders, "cliente"), (Licenses, "motorista"));
         return ids.Append(driverId).ToHashSet();
@@ -42,13 +42,12 @@ internal sealed class ShiftRows
     public ShiftSnapshot ToSnapshot() => new(
     [
         RowProjector.Project(ShiftTableMaps.Partner, Partners),
+        RowProjector.ReturnCustomers(ReturnCustomers),
         RowProjector.Project(ShiftTableMaps.Product, Products),
         RowProjector.Project(ShiftTableMaps.Route, Routes),
         RowProjector.Project(ShiftTableMaps.Vehicle, Vehicles),
         RowProjector.Project(ShiftTableMaps.RouteEnd, RouteEnds),
         RowProjector.Project(ShiftTableMaps.Schedule, Schedules),
-        RowProjector.Project(ShiftTableMaps.DailyRoute, DailyRoutes),
-        RowProjector.DailyRouteCustomers(DailyRoutes),
         RowProjector.Project(ShiftTableMaps.CurrentAccount, Accounts),
         RowProjector.CurrentAccountBoxes(Accounts),
         RowProjector.Project(ShiftTableMaps.Pickup, Pickups),

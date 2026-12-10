@@ -7,4 +7,7 @@ public sealed class InMemoryCredentialDirectory : ICredentialDirectory
 {
     public Task<CredentialLookup> FindByCpfAsync(string cpfDigits, CancellationToken cancellationToken) =>
         Task.FromResult<CredentialLookup>(new CredentialNotFound());
+
+    public Task<CredentialLookup> FindByIdAsync(string bubbleUserId, CancellationToken cancellationToken) =>
+        Task.FromResult<CredentialLookup>(new CredentialNotFound());
 }
