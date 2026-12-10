@@ -46,7 +46,7 @@ public sealed class BubbleDataApiClient(HttpClient http, BubbleOptions options)
         var rows = new List<JsonElement>();
         while (true)
         {
-            var page = await SearchPageAsync(dataType, constraints, rows.Count, cancellationToken);
+            var page = await SearchPageAsync(dataType, constraints, $"cursor={rows.Count}&limit={PageSize}", cancellationToken);
             if (page is null)
                 return null;
 
@@ -59,13 +59,20 @@ public sealed class BubbleDataApiClient(HttpClient http, BubbleOptions options)
         }
     }
 
+    // O registro mais recente (0 ou 1 linha); devolve null se o Bubble falhar.
+    public async Task<IReadOnlyList<JsonElement>?> SearchLatestAsync(
+        string dataType,
+        IReadOnlyList<BubbleConstraint> constraints,
+        CancellationToken cancellationToken) =>
+        (await SearchPageAsync(dataType, constraints, "cursor=0&limit=1&sort_field=Created%20Date&descending=true", cancellationToken))?.Results;
+
     private async Task<BubbleSearchPage?> SearchPageAsync(
         string dataType,
         IReadOnlyList<BubbleConstraint> constraints,
-        int cursor,
+        string paging,
         CancellationToken cancellationToken)
     {
-        var query = $"constraints={Uri.EscapeDataString(SerializeConstraints(constraints))}&cursor={cursor}&limit={PageSize}";
+        var query = $"constraints={Uri.EscapeDataString(SerializeConstraints(constraints))}&{paging}";
         using var request = NewRequest(HttpMethod.Get, $"{ObjectPath(dataType)}?{query}");
         try
         {

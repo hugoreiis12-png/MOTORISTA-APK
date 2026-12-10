@@ -7,8 +7,15 @@ public static class ShiftCalendar
 
     private static readonly TimeZoneInfo OperationTimeZone = TimeZoneInfo.FindSystemTimeZoneById(OperationTimeZoneId);
 
+    // A página motorista passa para o dia seguinte às 16h.
+    public static readonly TimeSpan DayLead = TimeSpan.FromHours(8);
+
+    public static DateOnly OperationalDayOf(DateTimeOffset instant) => DayOf(instant + DayLead);
+
     public static DateOnly DayOf(DateTimeOffset instant) =>
-        DateOnly.FromDateTime(TimeZoneInfo.ConvertTime(instant, OperationTimeZone).DateTime);
+        DateOnly.FromDateTime(ToLocal(instant).DateTime);
+
+    public static DateTimeOffset ToLocal(DateTimeOffset instant) => TimeZoneInfo.ConvertTime(instant, OperationTimeZone);
 
     public static (DateTimeOffset Start, DateTimeOffset End) Bounds(DateOnly day)
     {

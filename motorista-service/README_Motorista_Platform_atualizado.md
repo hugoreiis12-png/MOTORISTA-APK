@@ -98,8 +98,9 @@ grupos de tabelas.
                                       Logística Adm, Logística Ceasa e
                                       Administrador
 
-  Rota do dia                         Criação de `rota_do_dia` e
-                                      `conta_corrente`
+  Rota do dia                         Desativada na página. O APK recebe
+                                      todos os clientes da conta, como o
+                                      popup de retorno
 
   Retorno de caixa                    Criação de movimentos em
                                       `conta_corrente`, atualização de

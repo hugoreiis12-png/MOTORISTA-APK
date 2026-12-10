@@ -18,6 +18,10 @@ public static class AuthRegistration
         if (Encoding.UTF8.GetByteCount(settings.SigningKey) < MinSigningKeyBytes)
             throw new InvalidOperationException($"Auth:SigningKey precisa de pelo menos {MinSigningKeyBytes} bytes.");
 
+        var webKey = configuration["Web:ApiKey"];
+        if (!string.IsNullOrEmpty(webKey) && Encoding.UTF8.GetByteCount(webKey) < MinSigningKeyBytes)
+            throw new InvalidOperationException($"Web:ApiKey precisa de pelo menos {MinSigningKeyBytes} bytes.");
+
         services.AddSingleton(settings);
         services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
         services
@@ -35,7 +39,8 @@ public static class AuthRegistration
                     IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.SigningKey)),
                     ValidateLifetime = true,
                 };
-            });
+            })
+            .AddScheme<WebKeyOptions, WebKeyAuthentication>(WebKeyAuthentication.SchemeName, options => options.ApiKey = webKey);
         services.AddAuthorization();
         return services;
     }

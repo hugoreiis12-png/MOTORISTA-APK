@@ -16,6 +16,8 @@ public sealed record CredentialUnavailable(string Reason) : CredentialLookup;
 public interface ICredentialDirectory
 {
     Task<CredentialLookup> FindByCpfAsync(string cpfDigits, CancellationToken cancellationToken);
+
+    Task<CredentialLookup> FindByIdAsync(string bubbleUserId, CancellationToken cancellationToken);
 }
 
 public interface IPasswordVerifier
@@ -31,7 +33,11 @@ public interface ITokenIssuer
 }
 
 // Organização/operação/filial fixas até o multi-tenant existir de fato.
-public sealed record TenancyDefaults(Guid OrganizationId, Guid OperationId, Guid BranchId);
+public sealed record TenancyDefaults(Guid OrganizationId, Guid OperationId, Guid BranchId)
+{
+    public TenantContext ForDriver(string bubbleUserId, Guid deviceId) =>
+        new(OrganizationId, StableId.FromBubbleId(bubbleUserId), deviceId, OperationId, BranchId, Roles.Driver, bubbleUserId);
+}
 
 public static class Roles
 {

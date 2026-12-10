@@ -35,4 +35,11 @@ public static class BubbleRejectionReasons
     public const string InvalidPayload = "payload_invalido";
     public const string OutOfPackage = "fora_do_pacote";
     public const string RejectedByBubble = "recusado_pelo_bubble";
+    public const string RoleNotSet = "funcao_nao_definida";
+    public const string TooFarFromCustomer = "longe_do_cliente";
+    public const string StoreEntryPending = "retorno_lancado_pela_loja";
+    public const string AccountWithoutDocument = "conta_sem_cnpj";
+    public const string PhotoRequired = "foto_obrigatoria";
+    public const string InvoiceNotFound = "nota_nao_encontrada";
+    public const string PartiallySettled = "baixa_parcial";
 }

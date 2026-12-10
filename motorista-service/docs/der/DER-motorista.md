@@ -24,9 +24,9 @@
 | controle de assinaturas (canhoto) | altera em lista (4×) | entregue |
 | pedidos dos clientes | altera em lista (1×) | url_entrega |
 | data de validade da carteira de motorista | altera (4×) | aviso 1 ok?, aviso 2 ok? |
-| backend `rota_do_dia_do_motorista` | agendado (1×) | — |
+| backend `rota_do_dia_do_motorista` | desativado | O `PageLoaded` que o agendava está desativado no test e no live. Fora do APK. |
 
-Só leitura: cadastro de parceiros e usuários, escala, rota do dia do cadastro de parceiros e usuario, check out, agenda.
+Só leitura: cadastro de parceiros e usuários, escala, check out, agenda.
 Também há uma ação `DeleteListOfThings` cujo alvo é um elemento da página (não dá para resolver estaticamente) e 10 ações de plugins.
 
 **Página `motorista_onibus`:** 17 workflows. Cria `lista_de_check_list_bus` e `posição geografica`; lê `escala onibus`, `rota onibus` e `check_list_bus`.
@@ -39,7 +39,7 @@ Também há uma ação `DeleteListOfThings` cujo alvo é um elemento da página 
 | cadastro de rotas · `cadastroderotas` | `rota` | Cópia. |
 | cadastro de veículos · `cadastrodeveículos` | `veiculo` | Cópia. |
 | cadastro de produtos venda · `cadastrodeprodutosvenda` | `produto` | Cópia (alvo de `pedido_cliente.produto_id`). |
-| rota do dia do cadastro de parceiros e usuario | `rota_do_dia`, `rota_do_dia_cliente` | Lista de clientes vira ligação com `ordem`. |
+| cadastro de parceiros e usuários (permissão `Cliente`) | `cliente_retorno` | Todos os clientes da conta, só com código, nome e coordenadas. Sem FK para `parceiro`. |
 | escala · fim de rota · check out | `escala`, `fim_de_rota`, `check_out`, `check_out_item` | 28 booleanos de checklist viram linhas. |
 | data de validade da carteira de motorista | `validade_carteira` | Cópia. |
 | pedidos dos clientes · `pedidosdosclientes` | `pedido_cliente` | Subconjunto dos 60 campos. |
@@ -91,7 +91,7 @@ O servidor não guarda ledger persistente. A garantia depende de o APK seguir es
 
 ## Validação feita
 
-- **DDL no SQLite 3.49.1** (Python `sqlite3`): 30 tabelas, 52 FKs sem problema, `integrity_check` ok, 28 itens de checklist, 11 tipos de caixa, FK inválida recusada, JSON inválido recusado.
+- **DDL no SQLite 3.49.1** (Python `sqlite3`): 29 tabelas, 49 FKs sem problema, `integrity_check` ok, 28 itens de checklist, 11 tipos de caixa, FK inválida recusada, JSON inválido recusado.
 - **Mermaid 11:** o parser aceita `DER-motorista.mmd`. Um arquivo com erro de propósito foi recusado.
 - **Não validado:** a renderização no draw.io.
 

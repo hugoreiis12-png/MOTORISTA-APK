@@ -45,11 +45,6 @@ internal static class ShiftTableMaps
         ["motorista_dobra"] = "motorista dobra?", ["ajudante_dobra"] = "ajudante dobra",
     });
 
-    public static ShiftTableMap DailyRoute { get; } = new("rota_do_dia", new Dictionary<string, string>
-    {
-        ["bubble_id"] = Id, ["pessoa_id"] = "pessoa",
-    });
-
     public static ShiftTableMap CurrentAccount { get; } = new("conta_corrente", new Dictionary<string, string>
     {
         ["bubble_id"] = Id, ["rota_id"] = "rota", ["motorista_id"] = "motorista", ["ajudante_id"] = "ajudante",

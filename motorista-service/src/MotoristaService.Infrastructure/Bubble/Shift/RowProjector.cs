@@ -1,5 +1,6 @@
 using System.Text.Json;
 using MotoristaService.Core.Pull;
+using MotoristaService.Infrastructure.Bubble.Return;
 
 namespace MotoristaService.Infrastructure.Bubble.Shift;
 
@@ -16,9 +17,22 @@ internal static class RowProjector
     public static ShiftTable CurrentAccountBoxes(IEnumerable<JsonElement> accounts) =>
         new("conta_corrente_caixa", accounts.SelectMany(BoxRows).ToList());
 
-    // A lista "clientes" vira uma linha por cliente, preservando a ordem de visita.
-    public static ShiftTable DailyRouteCustomers(IEnumerable<JsonElement> dailyRoutes) =>
-        new("rota_do_dia_cliente", dailyRoutes.SelectMany(CustomerRows).ToList());
+    // Só o que o popup de retorno usa: telefone e foto de todos os clientes não vão para o aparelho.
+    public static ShiftTable ReturnCustomers(IEnumerable<JsonElement> customers) =>
+        new("cliente_retorno", customers.Select(ReturnCustomerRow).ToList());
+
+    private static IReadOnlyDictionary<string, object?> ReturnCustomerRow(JsonElement customer)
+    {
+        var address = GeoPoint.FromAddress(customer, "endereço");
+        return new Dictionary<string, object?>
+        {
+            ["cliente_id"] = customer.GetProperty("_id").GetString(),
+            ["codigo"] = customer.TryGetProperty("código", out var code) ? ToValue(code) : null,
+            ["nome"] = customer.TryGetProperty("Nome", out var name) ? ToValue(name) : null,
+            ["latitude"] = address?.Latitude,
+            ["longitude"] = address?.Longitude,
+        };
+    }
 
     private static IReadOnlyDictionary<string, object?> ProjectRow(ShiftTableMap map, JsonElement thing) =>
         map.Columns.ToDictionary(
@@ -40,18 +54,6 @@ internal static class RowProjector
                 ["quantidade"] = quantity.GetDecimal(),
             };
         }
-    }
-
-    private static IEnumerable<IReadOnlyDictionary<string, object?>> CustomerRows(JsonElement dailyRoute)
-    {
-        var dailyRouteId = dailyRoute.GetProperty("_id").GetString();
-        var customers = Ids([dailyRoute], "clientes").Distinct().ToList();
-        return customers.Select((customerId, index) => (IReadOnlyDictionary<string, object?>)new Dictionary<string, object?>
-        {
-            ["rota_do_dia_id"] = dailyRouteId,
-            ["cliente_id"] = customerId,
-            ["ordem"] = index,
-        });
     }
 
     private static IEnumerable<string> IdsIn(JsonElement value) => value.ValueKind switch

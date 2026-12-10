@@ -20,7 +20,7 @@ public static class SyncHttpMapper
     private static SyncEventResultResponse ToEventResponse(SyncEventResult result) =>
         new(result.EventId, ToWireStatus(result.Status), result.Reason);
 
-    private static string ToWireStatus(SyncEventStatus status) => status switch
+    public static string ToWireStatus(SyncEventStatus status) => status switch
     {
         SyncEventStatus.Accepted => "aceito",
         SyncEventStatus.Duplicate => "repetido",

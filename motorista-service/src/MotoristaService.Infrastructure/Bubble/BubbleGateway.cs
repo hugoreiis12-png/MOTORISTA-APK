@@ -2,6 +2,9 @@ using MotoristaService.Core.Integration;
 using MotoristaService.Core.Offline;
 using MotoristaService.Core.Sync;
 using MotoristaService.Core.Tenancy;
+using MotoristaService.Infrastructure.Bubble.Delivery;
+using MotoristaService.Infrastructure.Bubble.Receipt;
+using MotoristaService.Infrastructure.Bubble.Return;
 
 namespace MotoristaService.Infrastructure.Bubble;
 
@@ -9,6 +12,9 @@ namespace MotoristaService.Infrastructure.Bubble;
 public sealed class BubbleGateway(BubbleDataApiClient client) : IBubbleGateway
 {
     private const int MaxMatches = 100;
+    private readonly BubbleReturnRegistrar _returns = new(client);
+    private readonly BubbleDeliveryRegistrar _deliveries = new(client);
+    private readonly BubbleReceiptRegistrar _receipts = new(client);
 
     public async Task<BubbleApplyResult> ApplyAsync(
         SyncEvent syncEvent,
@@ -16,6 +22,15 @@ public sealed class BubbleGateway(BubbleDataApiClient client) : IBubbleGateway
         OfflinePackage package,
         CancellationToken cancellationToken)
     {
+        if (syncEvent.Type == SyncEventTypes.ReturnRegistered)
+            return await _returns.ApplyAsync(syncEvent, context, cancellationToken);
+
+        if (syncEvent.Type == SyncEventTypes.DeliveryConfirmed)
+            return await _deliveries.ApplyAsync(syncEvent, context, package, cancellationToken);
+
+        if (syncEvent.Type == SyncEventTypes.ReceiptPhotographed)
+            return await _receipts.ApplyAsync(syncEvent, context, cancellationToken);
+
         var commands = BubbleEventMapper.Map(syncEvent);
         if (commands is null)
             return new BubbleApplyResult(BubbleApplyStatus.Rejected, BubbleRejectionReasons.InvalidPayload);

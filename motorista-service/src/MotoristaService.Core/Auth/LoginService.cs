@@ -1,5 +1,3 @@
-using MotoristaService.Core.Tenancy;
-
 namespace MotoristaService.Core.Auth;
 
 public sealed record LoginRequest(string Cpf, string Password, Guid DeviceId);
@@ -49,14 +47,7 @@ public sealed class LoginService(
         if (!credential.Active)
             return new LoginFailed(LoginFailureCode.Inactive);
 
-        var context = new TenantContext(
-            tenancy.OrganizationId,
-            StableId.FromBubbleId(credential.BubbleUserId),
-            request.DeviceId,
-            tenancy.OperationId,
-            tenancy.BranchId,
-            Roles.Driver,
-            credential.BubbleUserId);
+        var context = tenancy.ForDriver(credential.BubbleUserId, request.DeviceId);
         return new LoginSucceeded(issuer.Issue(context), credential.Name);
     }
 
