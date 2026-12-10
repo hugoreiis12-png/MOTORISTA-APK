@@ -14,10 +14,10 @@ public sealed record OfflinePackage(
     IReadOnlySet<string> ScopeIds)
 {
     public static OfflinePackage Issue(
-        Guid packageId, 
+        Guid packageId,
         TenantContext owner,
-         DateTimeOffset issuedAt,
-         IReadOnlySet<string>? scopeIds = null ) =>
+        DateTimeOffset issuedAt,
+        IReadOnlySet<string>? scopeIds = null) =>
         new(
             packageId,
             owner.OrganizationId,
@@ -38,7 +38,5 @@ public sealed record OfflinePackage(
 
     public bool IsExpiredAt(DateTimeOffset now) => now > ExpiresAt;
 
-
-    public bool Covers(string bubbleId) => 
-ScopeIds.Contains(bubbleId);
+    public bool Covers(string bubbleId) => ScopeIds.Contains(bubbleId);
 }

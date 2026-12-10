@@ -5,19 +5,19 @@ using MotoristaService.Core.Tenancy;
 namespace MotoristaService.Core.Gps;
 
 public sealed class GpsService(
-    IOfflinePackageRepository packages,
+    IPackageSealer sealer,
     ISyncEventLedger ledger,
     IGpsSink sink,
     TimeProvider clock)
 {
-    private readonly PackageGate _gate = new(packages, clock);
+    private readonly PackageGate _gate = new(sealer, clock);
 
     public async Task<GpsResult> SubmitAsync(TenantContext context, GpsBatch batch, CancellationToken cancellationToken)
     {
         if (Validate(batch) is { } invalid)
             return new GpsFailed(invalid);
 
-        var access = await _gate.OpenAsync(batch.PackageId, context, cancellationToken);
+        var access = _gate.Open(batch.SealedPackage, context);
         if (access.Status != PackageAccessStatus.Granted)
             return new GpsFailed(access.Status == PackageAccessStatus.Expired ? GpsFailureCode.PackageExpired : GpsFailureCode.PackageNotFound);
 
@@ -25,7 +25,7 @@ public sealed class GpsService(
         if (entry.State == LedgerState.Applied)
             return new GpsAccepted(batch.Points.Count, Duplicate: true);
 
-        var written = await sink.WriteAsync(context, batch.Points, cancellationToken);
+        var written = await sink.WriteAsync(context, batch.BatchId, batch.Points, cancellationToken);
         if (!written.Written)
             return new GpsFailed(GpsFailureCode.Unavailable);
 

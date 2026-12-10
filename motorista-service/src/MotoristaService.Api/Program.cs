@@ -1,26 +1,41 @@
 using MotoristaService.Api.Auth;
+using MotoristaService.Api.Composition;
+using MotoristaService.Api.Files;
+using MotoristaService.Api.Gps;
+using MotoristaService.Api.Pull;
+using MotoristaService.Api.Statement;
 using MotoristaService.Api.Sync;
-using MotoristaService.Core.Integration;
-using MotoristaService.Core.Offline;
+using MotoristaService.Core.Auth;
+using MotoristaService.Core.Files;
+using MotoristaService.Core.Gps;
+using MotoristaService.Core.Pull;
 using MotoristaService.Core.Sync;
-using MotoristaService.Infrastructure.InMemory;
 
 var builder = WebApplication.CreateBuilder(args);
 
-builder.Services.AddMotoristaAuth(builder.Configuration);
-builder.Services.AddSingleton<IOfflinePackageRepository, InMemoryOfflinePackageRepository>();
-builder.Services.AddSingleton<ISyncEventLedger, InMemorySyncEventLedger>();
-builder.Services.AddSingleton<IBubbleGateway, InMemoryBubbleGateway>();
 builder.Services.AddSingleton(TimeProvider.System);
+builder.Services.AddMotoristaAuth(builder.Configuration);
+builder.Services.AddMotoristaAdapters(builder.Configuration);
+builder.Services.AddLoginRateLimit();
 builder.Services.AddSingleton<SyncService>();
+builder.Services.AddSingleton<PullService>();
+builder.Services.AddSingleton<GpsService>();
+builder.Services.AddSingleton<LoginService>();
+builder.Services.AddSingleton<FileService>();
 
 var app = builder.Build();
 
 app.UseAuthentication();
 app.UseAuthorization();
+app.UseRateLimiter();
 
 app.MapGet("/health", () => Results.Ok(new { status = "ok" }));
+app.MapLoginEndpoints();
+app.MapPullEndpoints();
 app.MapSyncEndpoints();
+app.MapGpsEndpoints();
+app.MapFileEndpoints();
+app.MapStatementEndpoints();
 
 app.Run();
 

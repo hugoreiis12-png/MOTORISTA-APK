@@ -23,7 +23,9 @@ internal static class DeliveryCommands
             .Set("hora de descarga", payload.Date("descarga_em"))
             .Set("distância", payload.Number("distancia"))
             .Set("Observações e placa", payload.Text("observacoes"))
-            .Set("foto", payload.Text("foto_url"));
+            .Set("foto", payload.Text("foto_url"))
+            .Set("URL FOTO", payload.Text("foto_url"))
+            .Set("audio", payload.Text("audio_url"));
         SetBoxes(payload, fields);
         return [BubbleCommand.Modify(BubbleTypes.CurrentAccount, id, fields.Build())];
     }
@@ -35,7 +37,7 @@ internal static class DeliveryCommands
             .Set("ajudante", payload.Text("ajudante_id"))
             .Set("identificação unica", payload.Text("identificacao_unica"));
         SetDivergenceBoxes(payload, fields);
-        return [BubbleCommand.Create(BubbleTypes.ArrivalDivergence, fields.Build())];
+        return [BubbleCommand.Create(BubbleTypes.ArrivalDivergence, syncEvent.Id, fields.Build())];
     }
 
     // "caixas": { "bandeja": 3, "maloqueira": 1 }

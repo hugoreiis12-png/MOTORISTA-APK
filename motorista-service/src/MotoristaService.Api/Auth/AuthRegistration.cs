@@ -1,20 +1,26 @@
 using System.Text;
-using  Microsoft.AspNetCore.Authentication.JwtBearer;
-using Microsoft.Extensions.Configuration;
-using Microsoft.Extensions.DependencyInjection;
+using Microsoft.AspNetCore.Authentication.JwtBearer;
 using Microsoft.IdentityModel.Tokens;
+using MotoristaService.Core.Auth;
 
 namespace MotoristaService.Api.Auth;
 
 public static class AuthRegistration
 {
+    private const int MinSigningKeyBytes = 32;
+
     public static IServiceCollection AddMotoristaAuth(this IServiceCollection services, IConfiguration configuration)
     {
-        var signingKey = RequiredSetting(configuration, "Auth:SigningKey");
-        var issuer = RequiredSetting(configuration, "Auth:Issuer");
-        var audience = RequiredSetting(configuration, "Auth:Audience");
+        var settings = new AuthSettings(
+            RequiredSetting(configuration, "Auth:SigningKey"),
+            RequiredSetting(configuration, "Auth:Issuer"),
+            RequiredSetting(configuration, "Auth:Audience"));
+        if (Encoding.UTF8.GetByteCount(settings.SigningKey) < MinSigningKeyBytes)
+            throw new InvalidOperationException($"Auth:SigningKey precisa de pelo menos {MinSigningKeyBytes} bytes.");
 
-       services
+        services.AddSingleton(settings);
+        services.AddSingleton<ITokenIssuer, JwtTokenIssuer>();
+        services
             .AddAuthentication(JwtBearerDefaults.AuthenticationScheme)
             .AddJwtBearer(options =>
             {
@@ -22,19 +28,18 @@ public static class AuthRegistration
                 options.TokenValidationParameters = new TokenValidationParameters
                 {
                     ValidateIssuer = true,
-                    ValidIssuer = issuer,
+                    ValidIssuer = settings.Issuer,
                     ValidateAudience = true,
-                    ValidAudience = audience,
+                    ValidAudience = settings.Audience,
                     ValidateIssuerSigningKey = true,
-                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(signingKey)),
+                    IssuerSigningKey = new SymmetricSecurityKey(Encoding.UTF8.GetBytes(settings.SigningKey)),
                     ValidateLifetime = true,
                 };
             });
-      services.AddAuthorization();
-      return services;
+        services.AddAuthorization();
+        return services;
     }
 
-    private static string RequiredSetting(IConfiguration configuration, string key) => 
+    public static string RequiredSetting(IConfiguration configuration, string key) =>
         configuration[key] ?? throw new InvalidOperationException($"Configuração '{key}' ausente.");
 }
-

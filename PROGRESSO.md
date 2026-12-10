@@ -7,7 +7,7 @@ Documento de continuidade: o que já foi decidido e feito, o estado atual do có
 Sistema de rotas e caixas dos motoristas da Comprover. Hoje ele é a página `motorista` do Bubble (e `motorista_onibus` para os ônibus). O objetivo é um **micro-serviço .NET** que atenda a página web e um **APK offline**.
 
 ### Fontes de requisito
-- `motorista-service/README.md`: "Motorista Platform", de 07/12/2026. API única em .NET/C#, PostgreSQL técnico, Bubble como banco oficial, APK com SQLite.
+- `motorista-service/README_Motorista_Platform_atualizado.md`: "Motorista Platform". API única em .NET/C#, Bubble como banco oficial, APK com SQLite, sem PostgreSQL (seção 25).
 - Doc "Arquitetura — Micro-serviço Motorista + App offline" (Claude Docs, rev 17, de 07/12/2026): pacote de dados offline, fila de eventos com UUID, `/v1/sync/pull` e `/v1/sync/push`.
 
 ### Decisões tomadas
@@ -18,7 +18,9 @@ Sistema de rotas e caixas dos motoristas da Comprover. Hoje ele é a página `mo
 | APK | React Native com expo-sqlite, integrado depois |
 | Login | SSO reaproveitando a base de usuários do Bubble |
 | Offline | No máximo 48h. Depois disso a API recusa (`409 pacote_expirado`) e o app mostra erro |
-| Fotos e áudio | **Em aberto** (hoje há um adaptador provisório em disco) |
+| Bancos | Só Bubble e SQLite. **Sem Postgres**: o passo 8 do guia foi descartado |
+| Idempotência | Sem ledger persistente no servidor. Cada criação no Bubble leva `evento_id`, e a fila do APK (SQLite) só libera o evento após confirmação |
+| Fotos e áudio | No Bubble, por enquanto |
 | Forma de trabalho | O código é entregue e você o digita à mão no projeto |
 
 ## 2. O que foi feito
@@ -70,49 +72,36 @@ O código foi implementado e verificado numa cópia: cada passo compila sozinho 
 | 9 | Composição: `Persistence:Mode` e `Integrations:Mode` (o padrão `InMemory` roda sem Bubble e sem banco) |
 | 10 | Testes |
 
-## 3. Estado atual do código (no momento deste commit)
+## 3. Estado atual do código
 
-**Você está no meio da digitação do guia. O projeto ainda não compila**: os 2 erros são de `ShiftSnapshot` e `IShiftDataSource`, que ainda estão vazios.
+Compila sem avisos e tem **41 testes verdes**. Passos 1 a 6 do guia aplicados, com login, pull, push, GPS, arquivos e extrato ligados no `Program.cs`.
 
-Arquivos ainda vazios (0 bytes):
-- `Core/Pull/IShiftDataSource.cs`, `ShiftCalendar.cs` e `ShiftSnapshot.cs`
-- `Api/Auth/LoginService.cs`
-- `Api/Http/ApiErrors.cs`
-- `Infrastructure/Bubble/BubbleOptions.cs`, `PayloadReader.cs` e `Shift/ShiftTableMaps.cs`
-
-Arquivos em lugar diferente do guia. Eles compilam, mas quebram a regra do hexágono (regra de negócio no Core, IO nos adaptadores):
-
-| Hoje | Lugar no guia |
-|---|---|
-| `Api/GPS/GpdBatch.cs`, `GpsResult.cs`, `GpsService.cs`, `IGpsSink.cs` | `Core/Gps/` (e o arquivo se chama `GpsBatch.cs`) |
-| `Api/GPS/BubbleGpsSink.cs` | `Infrastructure/Bubble/` |
-| `Api/GPS/GpsEndpoint.cs` | `Api/Gps/GpsEndpoints.cs` |
-| `Api/Auth/AuthPorts.cs`, `CpfFormat.cs`, `LoginService.cs` | `Core/Auth/` |
-| `Api/Auth/BubbleCredentialDirectory.cs` | `Infrastructure/Bubble/` |
-
-Ainda faltam: os passos 5 a 10 (parte do 5 e do 6 já foi começada) e os testes novos.
+Diferenças em relação ao guia (o guia está errado nestes pontos):
+- **Login:** `Cpf` é cifrado no Bubble. A busca é por `doc` = SHA-256(CPF com máscara + sufixo), e a senha usa o mesmo hash. O sufixo é segredo: `Bubble:HashSuffix`. Só entra quem tem a permissão `Logística básico`.
+- **Criações:** divergência, checklist do ônibus e GPS gravam `evento_id` e consultam por ele antes de criar. `identificação unica` não serve de chave: guarda o id da conta corrente e a página `logistica` filtra por ela.
+- **Conta corrente no pull:** a janela começa às 16h da véspera, como na página.
+- **Pacote offline:** o servidor não guarda pacotes. O pull devolve `pacote` (conteúdo + HMAC, chave derivada de `Auth:SigningKey`), e push e GPS enviam `pacote` no lugar de `pacote_id`. Trocar a `Auth:SigningKey` invalida os pacotes em uso.
+- **Campos criados no `version-test` (09/12/2026):** `evento_id` em `divergencia na chegada`, `lista_de_check_list_bus` e `posição geografica`; `registrado_em` em `posição geografica`. **Ainda não estão no live.**
+- **Extrato (`GET /v1/extrato`):** mesmas regras do grupo `extrato_motorista` da página: caixas coletadas nas últimas 16h e movimentos dos últimos 7 dias. Não aplica o filtro `Created By`, que depende da sessão do navegador.
+- **Arquivos (`POST /v1/arquivos`):** vão para o Bubble, um registro `arquivo_motorista` por arquivo. O adaptador em disco do passo 7 não foi usado.
+- **Não aplicados:** passo 8 (Postgres, descartado) e os testes do passo 10.
 
 ## 4. Pendências e decisões em aberto
 
 | # | Tema | O que falta |
 |---|---|---|
-| 1 | `GET /v1/extrato` | Definir o conteúdo: saldo de caixas por cliente, histórico do motorista, período |
-| 2 | Formato da senha no Bubble | Confirmar se é SHA-256 hex sem sal (é o que o `Sha256PasswordVerifier` assume) |
-| 3 | Login por CPF | Confirmar se o campo `Cpf` do cadastro de parceiros é o identificador |
-| 4 | Armazenamento de fotos e áudio | Escolher S3, Azure Blob ou upload do Bubble e escrever o adaptador de `IFileStore` |
-| 5 | Postgres | Só foi compilado. Falta testar contra um banco real (o Docker da máquina estava parado) |
-| 6 | Duplicação em criações | `divergencia_registrada` e `checklist_onibus` fazem POST: se a resposta se perder, o reenvio duplica. Possível mitigação: buscar por `identificação unica` antes |
-| 7 | Filtro de data da conta corrente | Hoje usa `Created Date` do dia. Confirmar se a conta corrente é criada no dia da rota |
-| 8 | Multi-tenant | Guids de organização, operação e filial fixos na configuração; o Bubble não tem esse conceito |
-| 9 | Itens não resolvidos no design | 10 ações de plugin e 1 `DeleteListOfThings` da página `motorista`; o papel do tipo `agenda` |
-| 10 | Distribuição do APK | Play Store ou MDM |
+| 1 | Deploy dos campos novos | Levar `evento_id` e `registrado_em` ao live antes de usar `Bubble:UseLiveVersion=true` |
+| 2 | Testes reais restantes | Validados no `version-test` em 10/12/2026: login, pull sem escala, divergência e GPS com reenvio após reinício da API (não duplicou). Faltam um pull com escala, os eventos que alteram registros (entrega, retorno, canhoto etc.) e o checklist do ônibus |
+| 3 | Cadastros do login | 4 motoristas com documento repetido e 2 com senha fora do formato de hash não conseguem entrar |
+| 4 | Tipo `arquivo_motorista` no Bubble | Criar com `evento_id` (texto), `arquivo` (file) e `motorista` (cadastro de parceiros e usuários), exposto na Data API. Sem ele, o upload responde 503 no modo Bubble |
+| 5 | Multi-tenant | Guids de organização, operação e filial fixos na configuração |
+| 6 | Design da página `motorista` | 10 ações de plugin, 1 `DeleteListOfThings` e o papel do tipo `agenda` |
+| 7 | Distribuição do APK | Play Store ou MDM |
 
 ## 5. Próximos passos sugeridos
-1. Terminar a digitação do guia (passos 4 a 10), mover os arquivos para os lugares da seção 3 e chegar a `dotnet test` com 66 verdes.
-2. Responder as pendências 2 e 3 (senha e CPF) e testar o login contra o `version-test` do Bubble.
-3. Subir um Postgres local, rodar `db/schema.sql` e fazer um push de ponta a ponta com `Persistence:Mode=Postgres`.
-4. Definir o extrato e o armazenamento de arquivos.
-5. Fazer a página web do Bubble gravar pela API e, depois disso, começar o APK (React Native com expo-sqlite) sobre o contrato `/v1/sync/*`.
+1. Testar um pull com escala, os eventos que alteram registros e o checklist contra o `version-test`.
+2. Criar o tipo `arquivo_motorista` e testar o upload e o extrato.
+3. Fazer a página web gravar pela API e, depois, começar o APK.
 
 ## 6. Como rodar
 ```powershell
@@ -122,6 +111,6 @@ dotnet build
 dotnet test
 dotnet run --project src/MotoristaService.Api
 ```
-- Segredos ficam só em user-secrets ou variáveis de ambiente: `Auth:SigningKey`, `Bubble:ApiToken`, `ConnectionStrings:Motorista`.
+- Segredos ficam só em user-secrets ou variáveis de ambiente: `Auth:SigningKey`, `Bubble:ApiToken`, `Bubble:HashSuffix`.
 - O `nuget.config` local existe porque a máquina não tinha nenhuma fonte NuGet configurada.
 - Por padrão a API escreve na versão `version-test` do Bubble (`Bubble:UseLiveVersion=false`).

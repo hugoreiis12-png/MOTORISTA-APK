@@ -1,7 +1,7 @@
+// Nomes das claims do JWT: os mesmos para quem emite e para quem lê.
 namespace MotoristaService.Api.Auth;
 
-// Nomes das claims do JWT: 
-// os mesmos para quem emit e para quem lê.
+// Nomes das claims do JWT: os mesmos para quem emite e para quem lê.
 public static class TenantClaims
 {
     public const string Subject = "sub";

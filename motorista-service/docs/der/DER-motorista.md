@@ -64,6 +64,17 @@ Locais do APK: `pacote_dados`, `sync_estado`, `evento_pendente`, `arquivo_penden
 - **Colunas por tipo de caixa** viram linhas em tabela pivô.
 - **Dados sensíveis:** senhas, tokens, chaves, permissões e dados financeiros não vão ao aparelho. CPF, telefones e e-mails vão, então o banco local deve ser criptografado (SQLCipher), o que ainda não está implementado.
 
+## Regras da fila de envio (idempotência)
+
+O servidor não guarda ledger persistente. A garantia depende de o APK seguir estas regras:
+
+1. O `id` do evento é gerado uma vez, ao gravar em `evento_pendente`, e nunca muda no reenvio.
+2. Um lote por vez, na ordem de `sequencia`. O próximo só sai depois da resposta ou do timeout do anterior.
+3. O evento sai da fila só com `aceito`, `repetido` ou `recusado`. Com `pendente`, erro de rede ou timeout, continua na fila.
+4. Ao abrir o app, todo evento em `enviado` volta para `pendente`: a resposta pode ter se perdido.
+5. No GPS, `ponto_gps.lote_id` é gravado antes do envio. O reenvio usa o mesmo lote com os mesmos pontos.
+6. O `pacote` assinado do pull fica em `pacote_dados.pacote_assinado` e vai em todo push e lote de GPS. Cada evento usa o pacote em que foi criado, mesmo depois de um pull novo. Não apagar um pacote com evento ou ponto pendente.
+
 ## Observações sobre o Bubble
 
 - O campo exibido como **isopor** em conta corrente tem chave interna `jfc_legumes_number`. Não há "legumes" em conta corrente.

@@ -1,9 +1,9 @@
 namespace MotoristaService.Infrastructure.Bubble;
 
-// Nomes dos tipos da Data API do Bubble (os nomes do swagger).
+// Nomes dos tipos na Data API do Bubble (os mesmos do swagger).
 internal static class BubbleTypes
 {
-    public const string Partner ="cadastrodeparceiroseusuários";
+    public const string Partner = "cadastrodeparceiroseusuários";
     public const string Route = "cadastroderotas";
     public const string Vehicle = "cadastrodeveículos";
     public const string Product = "cadastrodeprodutosvenda";
@@ -18,4 +18,9 @@ internal static class BubbleTypes
     public const string LicenseValidity = "datadevalidadedacarteirademotorista";
     public const string BusChecklistItem = "lista_de_check_list_bus";
     public const string Position = "posiçãogeografica";
+    public const string DriverFile = "arquivo_motorista";
+
+    // Campo texto criado para a API em divergencia na chegada, lista_de_check_list_bus e posição geografica.
+    // Não usar "identificação unica": ela guarda o id da conta corrente e a página logistica filtra por ela.
+    public const string EventIdField = "evento_id";
 }

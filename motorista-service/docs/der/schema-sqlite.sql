@@ -23,6 +23,7 @@ CREATE TABLE IF NOT EXISTS pacote_dados (
   device_id TEXT NOT NULL,
   route_id TEXT,
   package_version INTEGER NOT NULL,
+  pacote_assinado TEXT NOT NULL,             -- campo "pacote" do pull; devolvido sem alteração a cada envio
   generated_at TEXT NOT NULL,
   expires_at TEXT NOT NULL,                  -- generated_at + 48h (regra do servidor)
   status TEXT NOT NULL CHECK (status IN ('ativo', 'expirado', 'revogado'))
@@ -68,6 +69,7 @@ CREATE TABLE IF NOT EXISTS ponto_gps (
   longitude REAL NOT NULL,
   velocidade REAL,
   ocorrido_em TEXT NOT NULL,
+  lote_id TEXT,                              -- gravado antes do envio; o reenvio usa o mesmo lote
   status TEXT NOT NULL CHECK (status IN ('pendente', 'enviado'))
 );
 

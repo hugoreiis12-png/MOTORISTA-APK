@@ -7,7 +7,7 @@
 > **Data de referência:** 07/12/2026\
 > **Backend:** .NET / C#\
 > **Banco oficial de negócio:** Bubble\
-> **Persistência técnica:** PostgreSQL\
+> **Banco local e persistência offline:** SQLite\
 > **Aplicativo futuro:** offline-first, com SQLite local\
 > **Clientes:** aplicação web e APK consumindo a mesma API
 
@@ -196,11 +196,10 @@ responsáveis, códigos de operação, distância, confirmações, fotos,
                                       em mais de uma operação da mesma
                                       organização
 
-  Banco PostgreSQL                    Persistência operacional e técnica,
-                                      sem duplicar a fonte oficial de
-                                      negócio
+  Banco central de negócio            Bubble
 
-  Banco local do APK                  SQLite
+  Banco local do APK                  SQLite com partições online/SYNC
+                                      e offline
 
   Integração com Bubble               Gateway centralizado no backend
 
@@ -216,12 +215,18 @@ Durante a primeira fase:
 
 -   O **Bubble continua sendo a fonte oficial** das entidades e
     transações de negócio.
--   O **PostgreSQL não será uma cópia paralela** de `conta_corrente`,
-    entregas, rotas ou outras entidades oficiais.
--   O PostgreSQL armazenará estado técnico necessário à operação
-    confiável da API.
--   O SQLite do APK armazenará pacotes operacionais e eventos ainda não
-    sincronizados.
+-   O **SQLite é o único banco local do aplicativo** nesta etapa.
+-   O SQLite possui partições/áreas de operação para o estado conectado
+    (SYNC) e para a operação offline.
+-   Quando conectado, o aplicativo utiliza a partição ativa de operação
+    e sincroniza com o Bubble por meio da API.
+-   Quando desconectado, utiliza a partição offline para continuar
+    registrando os eventos e acumulando o histórico no X-Boost Cache
+    History.
+-   Quando a conexão retorna, o X-Boost indexa o volume acumulado e a
+    consulta dinâmica envia os registros ao Bubble em lotes.
+-   Não existe PostgreSQL nem outro banco adicional no escopo atual do
+    MVP.
 
 Essa separação evita duas fontes concorrentes de verdade e reduz o risco
 de divergência durante a migração.
@@ -232,29 +237,41 @@ de divergência durante a migração.
 
 ``` text
                  +-----------------------+
-                 |       Bubble          |
-                 | Fonte oficial negócio |
+                 |       BUBBLE          |
+                 | Banco oficial negócio |
                  +-----------^-----------+
                              |
-                      BubbleGateway
+                       BubbleGateway
                              |
 +-------------+     +--------+---------+     +-------------+
-| Web         |---->|                    |<----| APK         |
-| Browser     | API | Motorista Platform | API | Offline     |
-+-------------+     | .NET / C#          |     | SQLite      |
-                    |                    |     +-------------+
-                    | Auth / Tenant      |
-                    | Use Cases          |
-                    | Domain Rules       |
-                    | Sync / Workers     |
-                    +---------+----------+
-                              |
-                    +---------v----------+
-                    | PostgreSQL         |
-                    | Estado técnico     |
-                    | Idempotência       |
-                    | Filas e auditoria  |
-                    +--------------------+
+| Web Page    |---->| Motorista Platform|<----| APK Mobile  |
+|             | API | .NET / C#         | API |             |
++-------------+     | Auth / Tenant     |     +------+------+ 
+                    | Use Cases         |            |
+                    | Domain Rules      |            v
+                    | BackgroundService |     +-------------+
+                    | / Worker Procedure|     | SQLite APK  |
+                    +--------+----------+     | Partitions  |
+                             |                | Online/SYNC |
+                             |                | Offline     |
+                             |                +------+------+ 
+                             |                       |
+                             +-----------------------+
+                                     SYNC
+                                       |
+                              +--------v---------+
+                              | X-Boost Cache    |
+                              | History + Index  |
+                              +--------+---------+
+                                       |
+                              +--------v---------+
+                              | Consulta dinâmica|
+                              | em lotes         |
+                              | Keyset/limites   |
+                              +--------+---------+
+                                       |
+                                       v
+                                    BUBBLE
 ```
 
 A API é o único caminho de escrita para os fluxos migrados. A web e o
@@ -280,6 +297,163 @@ Módulos sugeridos:
 
 A separação em projetos/pastas deve refletir responsabilidades de
 domínio, não criar camadas artificiais sem função.
+
+### 4.2 Fluxo de dados e processamento do novo fluxograma
+
+O fluxograma complementar define como o aplicativo mantém a operação
+conectada e offline, acumula dados localmente e transfere o volume ao
+Bubble quando a conectividade retorna. Para o MVP, existem somente dois
+bancos de dados: Bubble e SQLite.
+
+#### 4.2.1 Bancos e partições
+
+- **Bubble:** banco central e fonte oficial dos dados de negócio.
+- **SQLite:** banco local utilizado pelo APK. As partições Online/SYNC e
+  Offline são áreas/partições do mesmo banco SQLite, não bancos
+  independentes nem novos servidores de banco.
+- **Partição Online/SYNC:** utilizada enquanto o APK está conectado e
+  realizando sincronização com a API/Bubble.
+- **Partição Offline:** utilizada quando não há conectividade. Mantém os
+  registros operacionais produzidos pelo motorista até que possam ser
+  sincronizados.
+
+A troca entre os modos não pode apagar nem sobrescrever eventos ainda
+pendentes. Cada registro deve manter identificador único, contexto do
+motorista/operação/filial, sequência e horário de ocorrência para que a
+sincronização possa identificar e ordenar o que ainda precisa ser enviado.
+
+#### 4.2.2 Fluxo conectado (Online/SYNC)
+
+1. Web e APK utilizam a mesma API .NET/C#.
+2. A API autentica o usuário/dispositivo e valida organização, operação,
+   filial e permissões.
+3. O APK opera sobre a partição Online/SYNC do SQLite enquanto conectado.
+4. A API e os workers do próprio projeto coordenam a leitura e a
+   sincronização com o Bubble por meio do `BubbleGateway`.
+5. O estado de sincronização é atualizado para que os registros já
+   confirmados não sejam enviados novamente como novos eventos.
+
+#### 4.2.3 Fluxo offline
+
+1. Quando a conexão é perdida, o APK continua operando sobre a partição
+   Offline do mesmo SQLite.
+2. Os eventos, metadados e referências de arquivos são persistidos
+   localmente.
+3. O X-Boost Cache History mantém o histórico do volume produzido
+   enquanto o APK permaneceu offline.
+4. Os dados permanecem pendentes até que a conexão seja restabelecida e
+   o servidor confirme seu recebimento/processamento.
+5. O aplicativo não deve tratar o simples armazenamento local como
+   confirmação de gravação no Bubble.
+
+#### 4.2.4 X-Boost Cache History
+
+O X-Boost Cache History é a camada responsável por manter e indexar o
+histórico/volume de dados acumulados durante o período offline. Sua
+finalidade no MVP é organizar o conjunto pendente para que a sincronização
+não tente enviar todo o volume em uma única operação.
+
+Responsabilidades previstas:
+
+- manter referência ao histórico de eventos gerados offline;
+- indexar/organizar os volumes que aguardam sincronização;
+- identificar registros pendentes, enviados e confirmados;
+- fornecer os conjuntos de dados à consulta dinâmica em lotes;
+- preservar o estado necessário para retomar o envio após interrupções;
+- permitir auditoria da quantidade acumulada e sincronizada.
+
+O X-Boost não é um terceiro banco oficial. É uma camada de histórico,
+cache e indexação associada ao SQLite e ao processo de sincronização.
+
+#### 4.2.5 Consulta dinâmica em lotes
+
+A consulta dinâmica utiliza os índices/organização do X-Boost para
+selecionar somente os registros que precisam ser sincronizados e enviá-los
+em lotes ao Bubble por meio da API. O objetivo é evitar uma única
+transação/operação pesada contendo todo o volume acumulado offline.
+
+O padrão conceitual de leitura é:
+
+```sql
+SELECT
+    id,
+    motorista_id,
+    tipo_evento,
+    payload,
+    occurred_at
+FROM offline_events
+WHERE id > $1
+  AND id <= $2
+  AND sync_status = $3
+ORDER BY id ASC
+LIMIT $4;
+```
+
+Os nomes de tabela e campos são ilustrativos e deverão corresponder ao
+schema SQLite real. A consulta deve usar parâmetros, índices adequados,
+limites de lote e ordenação determinística. A implementação pode usar
+Keyset Pagination/cursor para avançar pelo volume sem reler todo o
+histórico a cada página.
+
+Regras do processamento:
+
+- selecionar somente registros pendentes;
+- limitar quantidade e tamanho do payload por lote;
+- enviar um lote por vez, com controle de timeout e retry;
+- marcar o lote como confirmado somente após resposta de sucesso da API
+  e confirmação de persistência no Bubble;
+- manter checkpoint/cursor para retomar do ponto correto;
+- impedir duplicidade por identificador idempotente do evento;
+- tratar falhas parciais sem descartar os registros ainda não confirmados;
+- não abrir uma única transação longa para todo o histórico offline.
+
+**Sobre transações:** o objetivo é reduzir o peso e a duração de cada
+operação. O processamento em lotes não elimina a necessidade de
+transações curtas locais quando elas forem necessárias para atualizar,
+com consistência, o estado do lote e seu checkpoint. Não há transação
+atômica distribuída entre SQLite e Bubble; a confirmação deve ser
+controlada por estado, idempotência e reconciliação.
+
+#### 4.2.6 API, Background Services e Worker Procedure
+
+API, Background Services e Worker Procedure pertencem ao mesmo projeto
+Motorista Platform em .NET/C#. Não são bancos separados nem, nesta etapa,
+serviços independentes obrigatórios.
+
+A API recebe solicitações dos clientes e aplica autenticação,
+autorização e regras de domínio. Os Background Services/Worker Procedure
+executam dentro do projeto as rotinas assíncronas necessárias, incluindo
+indexação/organização do histórico X-Boost, leitura dos lotes,
+sincronização com o Bubble, retries, atualização de checkpoints e
+reconciliação.
+
+O worker não deve duplicar regras de negócio da API. Ele deve reutilizar
+os mesmos casos de uso, validações e `BubbleGateway`.
+
+#### 4.2.7 Replica Set como virtualização
+
+No desenho do MVP, Replica Set representa uma camada de virtualização
+lógica do acesso/organização das partições SQLite, e não a implantação
+de um terceiro banco, de um cluster físico ou de réplicas independentes
+com failover.
+
+Essa camada deve apresentar ao fluxo de aplicação uma visão coordenada
+do armazenamento/partições Online-SYNC e Offline, mantendo o roteamento
+para a partição adequada conforme o estado de conectividade. As garantias
+exatas de consistência, troca de partição e recuperação devem ser
+implementadas e testadas no próprio mecanismo SQLite/aplicativo.
+
+#### 4.2.8 Limites do escopo de dados
+
+A arquitetura do MVP contém apenas:
+
+1. Bubble, como banco central oficial;
+2. SQLite, como banco local do APK, organizado em partições/modos
+   Online-SYNC e Offline.
+
+X-Boost Cache History, consulta dinâmica, Replica Set virtualizado,
+Background Services e Worker Procedure são componentes lógicos de
+organização e processamento. Não representam bancos de dados adicionais.
 
 ------------------------------------------------------------------------
 
@@ -425,7 +599,7 @@ Request
   → TenantContext Resolver
   → Authorization Handler
   → Application Use Case
-  → BubbleGateway / PostgreSQL técnico
+  → BubbleGateway / SQLite local e estado de sincronização
 ```
 
 O cliente pode solicitar a troca de operação ou filial, mas não pode
@@ -501,62 +675,47 @@ Permanece como fonte oficial inicial para:
 -   registros operacionais de GPS;
 -   demais entidades de negócio já existentes.
 
-### 7.2 PostgreSQL --- estado técnico e operacional
+### 7.2 SQLite --- banco local do APK e partições
 
-Armazenará informações necessárias para confiabilidade, integração,
-sincronização e auditoria técnica.
+O SQLite é o único banco local do aplicativo no MVP. Ele mantém os dados
+necessários à execução conectada e offline, organizado em partições/áreas
+com responsabilidades distintas:
 
-Tabelas iniciais sugeridas:
+| Partição/modo | Quando é utilizada | Responsabilidade |
+|---|---|---|
+| Online/SYNC | APK conectado | Manter os dados locais utilizados no fluxo conectado e o estado de sincronização com a API/Bubble. |
+| Offline | Sem conectividade | Registrar eventos e dados operacionais localmente, preservando-os até a sincronização. |
 
-  -----------------------------------------------------------------------
-  Tabela                              Responsabilidade
-  ----------------------------------- -----------------------------------
-  `device_registry`                   Cadastro técnico dos dispositivos
+O desenho chama essas áreas de `SQLite Partitions`. A implementação
+precisa garantir que a troca de modo não perca registros, que eventos
+pendentes permaneçam identificáveis e que o retorno à conectividade
+retome a sincronização de forma segura.
 
-  `device_sessions`                   Sessões e estado de autenticação do
-                                      dispositivo
+Estruturas conceituais que podem existir no SQLite incluem:
 
-  `idempotency_records`               Proteção contra requisições
-                                      duplicadas
+- pacotes e dados necessários ao turno;
+- contexto de organização, operação, filial, motorista e dispositivo;
+- eventos operacionais offline;
+- metadados e referências de arquivos;
+- estado de sincronização por evento/lote;
+- cursores e checkpoints;
+- índices utilizados pelo X-Boost Cache History.
 
-  `sync_events`                       Recepção e processamento de eventos
+Essas estruturas são uma organização lógica do mesmo banco SQLite, não
+um terceiro banco.
 
-  `sync_event_attempts`               Histórico de tentativas
+### 7.3 Bubble --- banco central oficial
 
-  `sync_cursors`                      Controle de sincronização
+O Bubble continua sendo a fonte oficial dos dados de negócio. Os eventos
+produzidos no APK enquanto offline só passam a ser considerados
+persistidos centralmente após o processamento e a confirmação da escrita
+no Bubble por meio do `BubbleGateway`.
 
-  `sync_packages`                     Registro de pacotes offline
-                                      emitidos
-
-  `integration_jobs`                  Jobs pendentes com sistemas
-                                      externos
-
-  `bubble_record_mappings`            Mapeamento entre IDs internos e
-                                      registros Bubble
-
-  `file_upload_registry`              Controle de uploads e referências a
-                                      arquivos
-
-  `technical_audit_logs`              Auditoria técnica
-  -----------------------------------------------------------------------
-
-Todas as tabelas técnicas pertencentes a um tenant devem carregar
-`organization_id`. Índices devem começar pelo escopo organizacional
-quando isso fizer sentido para os padrões de consulta.
-
-### 7.3 SQLite --- persistência local do APK
-
-O SQLite armazenará:
-
--   pacote do turno;
--   contexto de organização, operação e filial;
--   rota e dados necessários à execução offline;
--   fila de eventos pendentes;
--   metadados de arquivos;
--   cursores e estado de sincronização.
-
-O banco local não transforma o dispositivo em fonte oficial. O servidor
-revalida permissões e regras ao receber os eventos.
+O SQLite mantém a cópia operacional local e o histórico pendente para
+permitir continuidade offline e sincronização posterior. Após a
+confirmação central, o estado local do evento/lote deve ser atualizado,
+sem apagar prematuramente o histórico necessário à auditoria e à
+recuperação.
 
 ------------------------------------------------------------------------
 
@@ -574,7 +733,7 @@ executar regras de negócio.
 2.  Autentica usuário e dispositivo.
 3.  Resolve o contexto de organização, operação e filial.
 4.  Valida motorista, rota e permissões.
-5.  Registra a solicitação/idempotência no PostgreSQL.
+5.  Registra/consulta a chave idempotente no controle de sincronização do SQLite e/ou no identificador do evento.
 6.  Executa as regras de domínio.
 7.  Persiste a alteração no Bubble por meio do `BubbleGateway`.
 8.  Confirma o resultado e atualiza o estado técnico.
@@ -585,12 +744,12 @@ no Bubble.
 
 ### 8.2 Falhas e recuperação
 
-Bubble e PostgreSQL não compartilham uma transação distribuída.
+SQLite e Bubble não compartilham uma transação distribuída.
 Portanto:
 
 -   não presumir atomicidade entre os dois bancos;
--   registrar estado e etapas do processamento;
--   manter jobs pendentes quando o Bubble estiver indisponível;
+-   registrar estado e etapas do processamento no controle local de sincronização;
+-   manter eventos/lotes pendentes no SQLite quando o Bubble estiver indisponível;
 -   implementar retries controlados e observáveis;
 -   tornar as operações recuperáveis;
 -   tratar escritas parciais explicitamente;
@@ -754,7 +913,7 @@ Endpoint conceitual:
 O backend registra o upload e associa o arquivo ao evento ou entidade de
 negócio. A estratégia definitiva de armazenamento físico deve ser
 definida em decisão arquitetural própria; não se deve presumir que o
-Bubble ou o PostgreSQL armazenará diretamente todos os binários.
+Bubble não deve ser presumido como armazenamento direto de todos os binários; o destino físico dos arquivos será definido em decisão própria.
 
 ### 11.2 GPS
 
@@ -828,7 +987,7 @@ servidor:
 
 A atribuição de escala exige controle de concorrência. Duas requisições
 simultâneas não podem concluir que o mesmo motorista está livre e criar
-escalas incompatíveis. Um lock técnico no PostgreSQL pode serializar a
+escalas incompatíveis. Um mecanismo de coordenação no backend pode serializar a
 operação, embora a escala oficial continue no Bubble durante a primeira
 fase.
 
@@ -922,7 +1081,7 @@ Atividades:
 
 1.  Criar solução .NET com separação modular.
 2.  Configurar ambientes e gestão de segredos.
-3.  Configurar PostgreSQL técnico, migrations e backups.
+3.  Definir schema, migrations e política de backup do SQLite local; definir também exportação/recuperação dos dados oficiais no Bubble.
 4.  Implementar logs estruturados, correlação de requisição e health
     checks.
 5.  Implementar autenticação e resolução de `TenantContext`.
@@ -939,7 +1098,7 @@ Atividades:
 -   API inicial executável;
 -   pipeline de deploy;
 -   conexão segura com Bubble;
--   PostgreSQL técnico;
+-   SQLite local e estratégia de recuperação/sincronização;
 -   autenticação e autorização básicas;
 -   observabilidade;
 -   documentação de contratos.
@@ -973,7 +1132,7 @@ Passos:
 1.  Documentar o comportamento atual e os resultados esperados.
 2.  Definir DTOs, validações e regras de domínio.
 3.  Implementar o caso de uso em C#.
-4.  Implementar persistência técnica e idempotência.
+4.  Implementar controle de idempotência e estado de sincronização usando identificadores dos eventos e metadados locais no SQLite.
 5.  Integrar as escritas necessárias ao Bubble.
 6.  Criar testes de sucesso, falha, repetição e concorrência.
 7.  Criar endpoint versionado.
@@ -1062,11 +1221,10 @@ Depois de estabilizar os fluxos e medir volume, latência, custos e
 limites do Bubble:
 
 -   revisar gargalos da Data API;
--   otimizar lotes e workers;
+-   otimizar lotes, X-Boost e workers;
 -   revisar retenção de GPS;
 -   definir políticas de cache;
--   avaliar quais domínios poderiam futuramente migrar para PostgreSQL
-    como fonte oficial;
+-   avaliar, em decisão futura, se algum domínio deixará o Bubble como fonte oficial;
 -   planejar qualquer mudança de ownership por domínio, com estratégia
     de migração e reconciliação.
 
@@ -1111,7 +1269,7 @@ aplicáveis:
 ### Testes de integração
 
 -   `BubbleGateway`;
--   PostgreSQL;
+-   SQLite;
 -   migrations;
 -   filas e workers;
 -   uploads;
@@ -1162,6 +1320,10 @@ Métricas mínimas:
 -   duplicidades bloqueadas;
 -   falhas de upload;
 -   volume de GPS por dispositivo/operação;
+-   quantidade e duração dos lotes processados;
+-   posição e idade dos checkpoints;
+-   atraso de replicação, caso uma estratégia de réplica seja aprovada;
+-   taxa de acerto/invalidação do cache, caso implementado;
 -   tempo entre ocorrência e sincronização;
 -   falhas de autenticação e autorização.
 
@@ -1218,14 +1380,13 @@ Manter registros curtos de decisão (Architecture Decision Records):
   ADR-006                             Autorização por organização,
                                       operação, filial e ação
 
-  ADR-007                             PostgreSQL para persistência
-                                      técnica/operacional
+  ADR-007                             Somente Bubble e SQLite no MVP
 
-  ADR-008                             SQLite para persistência local do
-                                      APK
+  ADR-008                             SQLite com partições Online/SYNC e
+                                      Offline
 
-  ADR-009                             Processamento centralizado de
-                                      eventos e integração Bubble
+  ADR-009                             X-Boost Cache History e sincronização
+                                      dinâmica em lotes
 
   ADR-010                             API única para web e APK
 
@@ -1241,6 +1402,12 @@ Manter registros curtos de decisão (Architecture Decision Records):
                                       pendente
 
   ADR-015                             Distribuição do APK --- pendente
+
+  ADR-016                             Replica Set como virtualização lógica
+                                      das partições SQLite
+
+  ADR-017                             Background Services/Worker Procedure
+                                      dentro do projeto .NET
   -----------------------------------------------------------------------
 
 Cada ADR deve conter contexto, decisão, alternativas consideradas,
@@ -1327,7 +1494,7 @@ Antes de codificar, documentar:
 -   estabelecer convenções de código e branches;
 -   configurar CI;
 -   configurar ambientes de desenvolvimento e homologação;
--   provisionar PostgreSQL técnico;
+-   provisionar SQLite local e estratégia de recuperação/sincronização;
 -   configurar segredos fora do repositório;
 -   configurar observabilidade;
 -   documentar deploy e rollback.
@@ -1341,7 +1508,7 @@ Ao concluir esses passos, a equipe deve ter:
 3.  fluxo inicial escolhido com justificativa;
 4.  contrato de API aprovado;
 5.  critérios de teste e aceite;
-6.  estrutura .NET e PostgreSQL preparada;
+6.  estrutura .NET e SQLite local preparados;
 7.  integração Bubble testada em ambiente seguro;
 8.  plano de implantação e rollback do primeiro fluxo.
 
@@ -1404,8 +1571,8 @@ adequado:
   Escritas duplicadas                 Idempotência persistida e testes de
                                       repetição
 
-  Falha parcial entre PostgreSQL e    Jobs recuperáveis, estados
-  Bubble                              explícitos e reconciliação
+  Falha parcial entre SQLite e        Estados explícitos, checkpoints,
+  Bubble                              idempotência e reconciliação
 
   Regras escondidas em workflows      Inventário e rastreabilidade antes
                                       da migração
@@ -1444,7 +1611,7 @@ A primeira entrega estará pronta quando:
 -   o contexto organizacional for validado;
 -   as regras do fluxo estiverem no backend;
 -   a escrita oficial ocorrer no Bubble;
--   o PostgreSQL registrar idempotência e estado técnico;
+-   o controle local de sincronização registrar idempotência, lotes e checkpoints;
 -   falhas puderem ser rastreadas e recuperadas;
 -   não houver duplicidade em reenvios;
 -   houver testes automatizados;
@@ -1463,7 +1630,7 @@ construir antecipadamente toda a plataforma.**
 3.  Regras de negócio e autorização ficam no backend.
 4.  O cliente nunca define sua própria organização, operação ou
     permissão.
-5.  PostgreSQL técnico não se torna uma cópia concorrente do Bubble.
+5.  SQLite local não se torna fonte oficial concorrente do Bubble.
 6.  Toda escrita crítica deve ser idempotente.
 7.  Eventos offline preservam o contexto em que foram produzidos.
 8.  Toda migração é feita por fluxo, com critérios de aceite e rollback.
@@ -1476,3 +1643,102 @@ construir antecipadamente toda a plataforma.**
 *Documento-base de arquitetura e planejamento. Deve ser atualizado
 conforme o inventário real do Bubble, os contratos da API, os testes e
 as decisões arquiteturais forem aprovados.*
+
+
+------------------------------------------------------------------------
+
+## 25. Alinhamento definitivo com o fluxograma complementar
+
+Esta seção registra as decisões esclarecidas em 09/12/2026. Elas
+substituem as hipóteses e pendências anteriores sobre a topologia de
+bancos e o fluxo de sincronização do MVP.
+
+### 25.1 Bancos de dados do MVP
+
+Existirão somente dois bancos de dados:
+
+1. **Bubble:** banco central e fonte oficial dos dados de negócio.
+2. **SQLite:** banco local do APK, organizado em partições/modos
+   Online-SYNC e Offline.
+
+Não haverá PostgreSQL nem um terceiro banco nesta etapa.
+
+### 25.2 Componentes do fluxo
+
+| Componente | Definição aprovada |
+|---|---|
+| Web Page | Cliente da API compartilhada. |
+| APK Mobile | Cliente da mesma API e consumidor do SQLite local. |
+| SQLite Online/SYNC | Partição/modo utilizado enquanto o aplicativo está conectado e sincronizando. |
+| SQLite Offline | Partição/modo utilizado quando não há conexão, para registrar e manter eventos pendentes. |
+| Replica Set | Camada de virtualização lógica que coordena a visão/acesso às partições SQLite; não é um terceiro banco. |
+| X-Boost Cache History | Histórico e indexação do volume de dados acumulados enquanto o APK esteve offline. |
+| Consulta dinâmica em lotes | Consulta os índices/volumes do X-Boost e envia somente os dados pendentes em lotes ao Bubble. |
+| API .NET/C# | Ponto único de entrada para Web e APK, responsável por autenticação, autorização, regras e integração Bubble. |
+| Background Services / Worker Procedure | Mesmo mecanismo de processamento em background dentro do projeto da API; executa indexação, lotes, sincronização, retries e checkpoints. |
+
+### 25.3 Ciclo offline → SYNC → Bubble
+
+1. O APK perde conectividade e continua registrando dados na partição
+   Offline do SQLite.
+2. O X-Boost Cache History mantém e indexa o histórico/volume produzido
+   durante o período offline.
+3. Quando a conectividade retorna, o aplicativo entra no fluxo SYNC.
+4. O worker consulta o histórico indexado e seleciona somente registros
+   pendentes.
+5. A consulta dinâmica separa os registros em lotes controlados.
+6. A API envia/processa os lotes por meio do `BubbleGateway`.
+7. Após confirmação da persistência no Bubble, o estado do lote/evento é
+   atualizado localmente.
+8. Em caso de falha, o checkpoint permite retomar o envio sem descartar
+   dados ainda não confirmados.
+
+### 25.4 Regra de transações e lotes
+
+O propósito da consulta dinâmica em lotes é impedir que todo o volume
+acumulado offline seja enviado/processado como uma única operação pesada.
+Cada lote deve ter tamanho limitado, chave idempotente, checkpoint,
+tratamento de falha e confirmação. Não se deve manter uma transação
+única e longa para todo o histórico. Transações curtas locais continuam
+permitidas quando necessárias para atualizar consistentemente o estado
+de um lote.
+
+Como SQLite e Bubble são bancos distintos, não existe commit atômico
+entre ambos. A consistência do fluxo será obtida por idempotência,
+confirmação explícita, checkpoints e reprocessamento seguro.
+
+### 25.5 Itens de implementação a detalhar
+
+As decisões de alto nível estão definidas. Permanecem como tarefas de
+engenharia, e não como dúvidas sobre a arquitetura:
+
+- definir o schema real das partições/modos SQLite;
+- definir se Online/SYNC e Offline serão tabelas, schemas lógicos,
+  arquivos ou outra forma de particionamento suportada pela tecnologia
+  escolhida;
+- definir os índices e a estrutura de histórico do X-Boost;
+- definir tamanho máximo de lote, limites de payload e política de retry;
+- definir formato do cursor/checkpoint e retenção do histórico já
+  sincronizado;
+- definir como a virtualização Replica Set seleciona a partição ativa;
+- definir como o worker coordena execução concorrente e retomada;
+- validar o comportamento em encerramento forçado do APK, falta de
+  espaço, perda de rede durante lote e reenvio duplicado.
+
+### 25.6 Invariantes atualizados
+
+- Bubble é o único banco central oficial do MVP.
+- SQLite é o único banco local do APK.
+- As partições Online/SYNC e Offline pertencem ao mesmo conceito de
+  armazenamento SQLite do aplicativo.
+- X-Boost é histórico/cache/indexação do volume offline, não um banco
+  oficial adicional.
+- Replica Set é virtualização lógica, não cluster ou banco extra.
+- API e Background Services/Worker Procedure pertencem ao mesmo projeto.
+- Todo envio offline é realizado em lotes e confirmado antes de marcar
+  os dados locais como sincronizados.
+- O cliente nunca considera um evento offline como persistido no Bubble
+  antes da confirmação central.
+
+*Atualização de arquitetura realizada em 09/12/2026 com base nos
+esclarecimentos do responsável pelo projeto.*

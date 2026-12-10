@@ -8,6 +8,8 @@ namespace MotoristaService.Infrastructure.Bubble;
 // Aplica eventos no Bubble. Só altera registros que foram entregues no pacote do aparelho.
 public sealed class BubbleGateway(BubbleDataApiClient client) : IBubbleGateway
 {
+    private const int MaxMatches = 100;
+
     public async Task<BubbleApplyResult> ApplyAsync(
         SyncEvent syncEvent,
         TenantContext context,
@@ -23,12 +25,30 @@ public sealed class BubbleGateway(BubbleDataApiClient client) : IBubbleGateway
 
         foreach (var command in commands)
         {
-            var result = await client.ExecuteAsync(command, cancellationToken);
+            var result = await ExecuteOnceAsync(command, cancellationToken);
             if (result.Status != BubbleApplyStatus.Applied)
                 return result;
         }
 
         return new BubbleApplyResult(BubbleApplyStatus.Applied);
+    }
+
+    // PATCH repetido não duplica; criação só acontece se o evento ainda não gerou registro.
+    // ponytail: busca + POST não é atômico; depende do APK enviar um lote por vez.
+    private async Task<BubbleApplyResult> ExecuteOnceAsync(BubbleCommand command, CancellationToken cancellationToken)
+    {
+        if (command.Operation == BubbleOperation.Create)
+        {
+            var sameEvent = BubbleConstraint.EqualTo(BubbleTypes.EventIdField, command.Fields[BubbleTypes.EventIdField]!);
+            var existing = await client.SearchAllAsync(command.DataType, [sameEvent], MaxMatches, cancellationToken);
+            if (existing is null)
+                return new BubbleApplyResult(BubbleApplyStatus.Unavailable, "bubble_sem_resposta");
+
+            if (existing.Count > 0)
+                return new BubbleApplyResult(BubbleApplyStatus.Applied);
+        }
+
+        return await client.ExecuteAsync(command, cancellationToken);
     }
 
     private static bool IsOutsidePackage(BubbleCommand command, OfflinePackage package) =>
