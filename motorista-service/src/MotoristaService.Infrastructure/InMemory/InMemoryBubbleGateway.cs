@@ -1,4 +1,4 @@
-// Infraestrutura da aplicação, responsável por representar o gateway de bubble em memória 
+// Infraestrutura da aplicação, responsável por representar o gateway de bubble em memória
 using MotoristaService.Core.Integration;
 using MotoristaService.Core.Offline;
 using MotoristaService.Core.Sync;
@@ -9,10 +9,9 @@ namespace MotoristaService.Infrastructure.InMemory;
 public sealed class InMemoryBubbleGateway : IBubbleGateway
 {
     public Task<BubbleApplyResult> ApplyAsync(
-        SyncEvent syncEvent, 
+        SyncEvent syncEvent,
+        TenantContext context,
         OfflinePackage package,
-        TenantContext context, CancellationToken cancellationToken) => 
-        Task.FromResult(new 
-        BubbleApplyResult(BubbleApplyStatus.Applied));
-
+        CancellationToken cancellationToken) =>
+        Task.FromResult(new BubbleApplyResult(BubbleApplyStatus.Applied));
 }

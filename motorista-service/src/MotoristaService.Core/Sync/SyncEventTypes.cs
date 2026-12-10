@@ -4,6 +4,25 @@ namespace MotoristaService.Core.Sync;
 public static class SyncEventTypes
 {
     public const string CashBoxReturn = "retorno_caixa";
+    public const string DeliveryConfirmed = "entrega_confirmada";
+    public const string ArrivalDivergence = "divergencia_registrada";
+    public const string PickupDone = "recolhimento_feito";
+    public const string ReceiptDelivered = "canhoto_entregue";
+    public const string RouteClosed = "rota_encerrada";
+    public const string OrderDeliveryPhoto = "foto_entrega_pedido";
+    public const string LicenseNoticeRead = "aviso_carteira_lido";
+    public const string BusChecklist = "checklist_onibus";
 
-    public static IReadOnlySet<string> Supported { get; } = new HashSet<string> { CashBoxReturn };
+    public static IReadOnlySet<string> Supported { get; } = new HashSet<string>
+    {
+        CashBoxReturn,
+        DeliveryConfirmed,
+        ArrivalDivergence,
+        PickupDone,
+        ReceiptDelivered,
+        RouteClosed,
+        OrderDeliveryPhoto,
+        LicenseNoticeRead,
+        BusChecklist,
+    };
 }

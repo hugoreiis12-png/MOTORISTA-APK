@@ -3,6 +3,7 @@ using System.Net.Http.Headers;
 using System.Net.Http.Json;
 using System.Text.Json;
 using MotoristaService.Core.Sync;
+using MotoristaService.Infrastructure.Security;
 using MotoristaService.Tests.TestSupport;
 using Xunit;
 
@@ -12,6 +13,7 @@ public sealed class SyncEndpointTests : IDisposable
 {
     private readonly MotoristaApiFactory _factory = new();
     private readonly HttpClient _client;
+    private string? _package;
 
     public SyncEndpointTests()
     {
@@ -35,7 +37,7 @@ public sealed class SyncEndpointTests : IDisposable
     [Fact]
     public async Task Push_returns_accepted_status_for_a_valid_batch()
     {
-        await SeedPackageAsync();
+        SealPackage();
         Authenticate();
 
         var response = await _client.PostAsJsonAsync("/v1/sync/push", ValidBody());
@@ -48,7 +50,7 @@ public sealed class SyncEndpointTests : IDisposable
     [Fact]
     public async Task Push_returns_conflict_when_package_expired()
     {
-        await SeedPackageAsync();
+        SealPackage();
         Authenticate();
         _factory.Clock.Advance(TimeSpan.FromHours(48) + TimeSpan.FromSeconds(1));
 
@@ -72,7 +74,7 @@ public sealed class SyncEndpointTests : IDisposable
     [Fact]
     public async Task Push_rejects_event_whose_payload_is_not_an_object()
     {
-        await SeedPackageAsync();
+        SealPackage();
         Authenticate();
 
         var response = await _client.PostAsJsonAsync("/v1/sync/push", ValidBody(payload: "texto-solto"));
@@ -80,16 +82,16 @@ public sealed class SyncEndpointTests : IDisposable
         Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
     }
 
-    private Task SeedPackageAsync() =>
-        _factory.Packages.SaveAsync(TestData.PackageFor(TestData.Driver), CancellationToken.None);
+    private void SealPackage() =>
+        _package = new HmacPackageSealer(MotoristaApiFactory.SigningKey).Seal(TestData.PackageFor(TestData.Driver));
 
     private void Authenticate() =>
         _client.DefaultRequestHeaders.Authorization =
             new AuthenticationHeaderValue("Bearer", TestTokens.Create(TestData.Driver));
 
-    private static object ValidBody(object? payload = null) => new
+    private object ValidBody(object? payload = null) => new
     {
-        pacote_id = TestData.PackageId,
+        pacote = _package,
         eventos = new[]
         {
             new

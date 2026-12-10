@@ -3,12 +3,9 @@ using MotoristaService.Core.Tenancy;
 
 namespace MotoristaService.Infrastructure.InMemory;
 
-// Sem Bubble ( desenvolvimento local): turno vazio.
-public sealed class InMemoryShiftDataSOurce :
-IShiftDataSource
+// Sem Bubble (desenvolvimento local): turno vazio.
+public sealed class InMemoryShiftDataSource : IShiftDataSource
 {
-    public Task<ShiftDataResult> LoadAsync(TenantContext context, DateOnly shiftDay, CancellationToken
-    cancellationToken) => 
-            Task.FromResult<ShiftDataResult>(new
-    ShiftDataLoaded(new ShiftSnapshot([])));
+    public Task<ShiftDataResult> LoadAsync(TenantContext context, DateOnly shiftDay, CancellationToken cancellationToken) =>
+        Task.FromResult<ShiftDataResult>(new ShiftDataLoaded(new ShiftSnapshot([])));
 }

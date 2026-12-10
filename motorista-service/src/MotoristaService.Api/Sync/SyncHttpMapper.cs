@@ -1,3 +1,4 @@
+// Mapeia resultados de sincronização para respostas HTTP.
 using MotoristaService.Api.Http;
 using MotoristaService.Core.Sync;
 

@@ -63,6 +63,6 @@ internal static class RouteCommands
             .Set("Pneu verificado", payload.Flag("pneu"))
             .Set("visual geral", payload.Flag("visual_geral"))
             .Set("fotos", payload.TextList("fotos") is { Count: > 0 } photos ? photos : null);
-        return [BubbleCommand.Create(BubbleTypes.BusChecklistItem, fields.Build())];
+        return [BubbleCommand.Create(BubbleTypes.BusChecklistItem, syncEvent.Id, fields.Build())];
     }
 }

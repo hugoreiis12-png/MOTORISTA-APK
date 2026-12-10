@@ -6,6 +6,6 @@ namespace MotoristaService.Infrastructure.InMemory;
 // Sem Bubble (desenvolvimento local): aceita os pontos e descarta.
 public sealed class InMemoryGpsSink : IGpsSink
 {
-    public Task<GpsWriteResult> WriteAsync(TenantContext context, IReadOnlyList<GpsPoint> points, CancellationToken cancellationToken) =>
+    public Task<GpsWriteResult> WriteAsync(TenantContext context, Guid batchId, IReadOnlyList<GpsPoint> points, CancellationToken cancellationToken) =>
         Task.FromResult(new GpsWriteResult(true));
 }

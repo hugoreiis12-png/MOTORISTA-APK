@@ -11,6 +11,9 @@ public sealed class BubbleShiftDataSource(BubbleDataApiClient client) : IShiftDa
     private const int IdsPerQuery = 100;
     private const string IdField = "_id";
 
+    // A página motorista conta o dia da conta corrente a partir das 16h da véspera.
+    private static readonly TimeSpan AccountLeadTime = TimeSpan.FromHours(8);
+
     public async Task<ShiftDataResult> LoadAsync(TenantContext context, DateOnly shiftDay, CancellationToken cancellationToken)
     {
         try
@@ -36,7 +39,7 @@ public sealed class BubbleShiftDataSource(BubbleDataApiClient client) : IShiftDa
             [BubbleConstraint.EqualTo("Motorista", driverId), .. BubbleConstraint.Between("data de saída", window.Start, window.End)], cancellationToken),
         DailyRoutes = await FetchAsync(BubbleTypes.DailyRoute, [BubbleConstraint.EqualTo("pessoa", driverId)], cancellationToken),
         Accounts = await FetchAsync(BubbleTypes.CurrentAccount,
-            [BubbleConstraint.EqualTo("motorista", driverId), .. BubbleConstraint.Between("Created Date", window.Start, window.End)], cancellationToken),
+            [BubbleConstraint.EqualTo("motorista", driverId), .. BubbleConstraint.Between("Created Date", window.Start - AccountLeadTime, window.End)], cancellationToken),
         Pickups = await FetchAsync(BubbleTypes.Pickup,
             [BubbleConstraint.EqualTo("MOTORISTA", driverId), .. BubbleConstraint.Between("data", window.Start, window.End)], cancellationToken),
         Licenses = await FetchAsync(BubbleTypes.LicenseValidity, [BubbleConstraint.EqualTo("motorista", driverId)], cancellationToken),
@@ -47,7 +50,10 @@ public sealed class BubbleShiftDataSource(BubbleDataApiClient client) : IShiftDa
         (DateTimeOffset Start, DateTimeOffset End) window,
         CancellationToken cancellationToken)
     {
-        var scheduledRoutes = RowProjector.Ids(rows.Schedules, "rota").ToHashSet();
+        // A Data API recusa (400) filtro por referência a registro apagado: só entram rotas que ainda existem.
+        var existingRoutes = await FetchByIdsAsync(BubbleTypes.Route, IdField,
+            RowProjector.Ids(rows.Schedules, "rota").ToHashSet(), [], cancellationToken);
+        var scheduledRoutes = RowProjector.Ids(existingRoutes, IdField).ToHashSet();
         rows.Signatures = await FetchByIdsAsync(BubbleTypes.Signature, "rota", scheduledRoutes,
             BubbleConstraint.Between("DATA DE ENTREGA", window.Start, window.End), cancellationToken);
         rows.Orders = await FetchByIdsAsync(BubbleTypes.CustomerOrder, "rota", scheduledRoutes,

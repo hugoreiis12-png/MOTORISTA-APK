@@ -5,12 +5,12 @@ using MotoristaService.Core.Tenancy;
 namespace MotoristaService.Core.Sync;
 
 public sealed class SyncService(
-    IOfflinePackageRepository packages,
+    IPackageSealer sealer,
     ISyncEventLedger ledger,
     IBubbleGateway bubble,
     TimeProvider clock)
 {
-    private readonly PackageGate _gate = new(packages, clock);
+    private readonly PackageGate _gate = new(sealer, clock);
 
     public async Task<SyncPushResult> PushAsync(
         TenantContext context,
@@ -20,7 +20,7 @@ public sealed class SyncService(
         if (batch.Events.Count > SyncLimits.MaxEventsPerPush)
             return new SyncPushFailed(SyncFailureCode.BatchTooLarge);
 
-        var access = await _gate.OpenAsync(batch.PackageId, context, cancellationToken);
+        var access = _gate.Open(batch.SealedPackage, context);
         if (access.Status == PackageAccessStatus.NotFound)
             return new SyncPushFailed(SyncFailureCode.PackageNotFound);
 

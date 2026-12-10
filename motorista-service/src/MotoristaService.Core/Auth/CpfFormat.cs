@@ -8,9 +8,6 @@ public static class CpfFormat
 
     public static bool IsValidLength(string digits) => digits.Length == CpfLength;
 
-    // O Bubble pode guardar com ou sem máscara: a busca tenta as duas formas.
-    public static IReadOnlyList<string> Variants(string digits) =>
-        IsValidLength(digits)
-            ? [digits, $"{digits[..3]}.{digits[3..6]}.{digits[6..9]}-{digits[9..]}"]
-            : [digits];
+    // O hash do Bubble é calculado sobre o CPF com máscara.
+    public static string Mask(string digits) => $"{digits[..3]}.{digits[3..6]}.{digits[6..9]}-{digits[9..]}";
 }

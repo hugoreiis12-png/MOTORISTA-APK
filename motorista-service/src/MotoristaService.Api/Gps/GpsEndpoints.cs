@@ -1,3 +1,4 @@
+// Endpoint para envio de pontos dde GPS do motorista. O endpoint exige autenticação e lê as claims do JWT para identificar o tenant.
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using MotoristaService.Api.Auth;
@@ -8,7 +9,7 @@ namespace MotoristaService.Api.Gps;
 
 public sealed record GpsHttpRequest(
     [property: JsonPropertyName("lote_id")] Guid BatchId,
-    [property: JsonPropertyName("pacote_id")] Guid PackageId,
+    [property: JsonPropertyName("pacote")] string? SealedPackage,
     [property: JsonPropertyName("pontos")] List<GpsPointHttp>? Points);
 
 public sealed record GpsPointHttp(
@@ -42,7 +43,7 @@ public static class GpsEndpoints
             return ApiErrors.BadRequest("lote_sem_id", "Informe o lote_id gerado no aparelho.");
 
         var points = (request.Points ?? []).Select(p => new GpsPoint(p.Latitude, p.Longitude, p.Speed, p.RecordedAt)).ToList();
-        var result = await gps.SubmitAsync(context, new GpsBatch(request.BatchId, request.PackageId, points), cancellationToken);
+        var result = await gps.SubmitAsync(context, new GpsBatch(request.BatchId, request.SealedPackage, points), cancellationToken);
         return result switch
         {
             GpsAccepted ok => Results.Ok(new GpsHttpResponse(ok.Count, ok.Duplicate)),

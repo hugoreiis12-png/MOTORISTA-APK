@@ -1,3 +1,4 @@
+// Endpoint para sincronização de dados do motorista. O endpoint exige autenticação e lê as claims do JWT para identificar o tenant.
 using System.Security.Claims;
 using System.Text.Json.Serialization;
 using MotoristaService.Api.Auth;
@@ -8,6 +9,7 @@ namespace MotoristaService.Api.Pull;
 
 public sealed record PullResponse(
     [property: JsonPropertyName("pacote_id")] Guid PackageId,
+    [property: JsonPropertyName("pacote")] string SealedPackage,
     [property: JsonPropertyName("emitido_em")] DateTimeOffset IssuedAt,
     [property: JsonPropertyName("expira_em")] DateTimeOffset ExpiresAt,
     [property: JsonPropertyName("tabelas")] IReadOnlyList<PullTableResponse> Tables);
@@ -39,6 +41,7 @@ public static class PullEndpoints
 
     private static PullResponse ToResponse(PullAccepted accepted) => new(
         accepted.Package.PackageId,
+        accepted.SealedPackage,
         accepted.Package.IssuedAt,
         accepted.Package.ExpiresAt,
         accepted.Snapshot.Tables.Select(table => new PullTableResponse(table.Name, table.Rows)).ToList());

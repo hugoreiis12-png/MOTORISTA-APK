@@ -1,9 +1,12 @@
+// Endpoint para sincronização de dados do motorista. O endpoint exige autenticação e lê as claims do JWT para identificar o tenant.
+
 using System.Security.Claims;
 using System.Text.Json;
 using Microsoft.AspNetCore.Builder;
 using Microsoft.AspNetCore.Http;
 using Microsoft.AspNetCore.Routing;
 using MotoristaService.Api.Auth;
+using MotoristaService.Api.Http;
 using MotoristaService.Core.Sync;
 
 namespace MotoristaService.Api.Sync;
@@ -32,7 +35,7 @@ public static class SyncEndpoints
         if (request.Events.Any(IsMalformed))
             return Invalid("evento_invalido", "Evento sem id, sem tipo ou com payload fora do formato de objeto.");
 
-        var batch = SyncRequestMapper.ToBatch(request.PackageId, request.Events);
+        var batch = SyncRequestMapper.ToBatch(request.SealedPackage, request.Events);
         var outcome = await sync.PushAsync(context, batch, cancellationToken);
         return SyncHttpMapper.ToHttpResult(outcome, clock.GetUtcNow());
     }
@@ -42,6 +45,5 @@ public static class SyncEndpoints
         || string.IsNullOrWhiteSpace(request.Type)
         || request.Payload.ValueKind != JsonValueKind.Object;
 
-    private static IResult Invalid(string code, string message) =>
-        Results.BadRequest(new ApiErrorResponse(code, message));
+    private static IResult Invalid(string code, string message) => ApiErrors.BadRequest(code, message);
 }

@@ -1,11 +1,11 @@
-// Sincronização 
+// Sincronização de dados do motorista. O endpoint exige autenticação e lê as claims do JWT para identificar o tenant.
 using System.Text.Json;
 using System.Text.Json.Serialization;
 
 namespace MotoristaService.Api.Sync;
 
 public sealed record SyncPushRequest(
-    [property: JsonPropertyName("pacote_id")] Guid PackageId,
+    [property: JsonPropertyName("pacote")] string? SealedPackage,
     [property: JsonPropertyName("eventos")] List<SyncEventRequest>? Events);
 
 public sealed record SyncEventRequest(
@@ -23,7 +23,3 @@ public sealed record SyncEventResultResponse(
     [property: JsonPropertyName("id")] Guid Id,
     [property: JsonPropertyName("status")] string Status,
     [property: JsonPropertyName("motivo")] string? Reason);
-
-public sealed record ApiErrorResponse(
-    [property: JsonPropertyName("codigo")] string Code,
-    [property: JsonPropertyName("mensagem")] string Message);

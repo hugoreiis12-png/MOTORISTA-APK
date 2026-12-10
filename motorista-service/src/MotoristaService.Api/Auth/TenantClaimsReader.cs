@@ -1,3 +1,4 @@
+// Leitor de claims do JWT: lê as claims do usuário e retorna o contexto do tenant.
 using System.Security.Claims;
 using MotoristaService.Core.Tenancy;
 

@@ -1,4 +1,4 @@
-// Core em domain da aplicação MotoristaService, responsável por representar o contexto do tenant 
+// Core em domain da aplicação MotoristaService, responsável por representar o contexto do tenant
 namespace MotoristaService.Core.Tenancy;
 
 public sealed record TenantContext(

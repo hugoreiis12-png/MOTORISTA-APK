@@ -3,8 +3,7 @@ using System.Text;
 
 namespace MotoristaService.Core.Tenancy;
 
-//Guild determisitico a partir do _id do Bubble: o mesmo 
-// usuário gera sempre o mesmo Guid
+// Guid determinístico a partir do _id do Bubble: o mesmo usuário gera sempre o mesmo Guid.
 public static class StableId
 {
     private const int GuidLength = 16;

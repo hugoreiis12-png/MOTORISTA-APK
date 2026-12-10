@@ -7,8 +7,8 @@ namespace MotoristaService.Core.Integration;
 public interface IBubbleGateway
 {
     Task<BubbleApplyResult> ApplyAsync(
-        SyncEvent syncEvent, 
-        TenantContext context, 
+        SyncEvent syncEvent,
+        TenantContext context,
         OfflinePackage package,
         CancellationToken cancellationToken);
 }
