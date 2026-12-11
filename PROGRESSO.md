@@ -4,6 +4,12 @@ Documento de continuidade: o que já foi decidido e feito, o estado atual e por 
 
 **Resumo:** a API está no ar no ambiente de teste (`version-test` do Bubble), atrás de um túnel da Cloudflare, e já é chamada pelo Bubble pelo API Connector. Entrega e foto do canhoto foram testadas no Bubble real. A próxima etapa é **migrar os botões da página `motorista`**, um por vez, começando pelo retorno de caixa. Depois vem a virada para o live e, em seguida, o APK.
 
+### Atualização 11/12/2026
+- **Build:** a árvore de trabalho voltou a ser igual ao `HEAD` em `PayloadReader.cs` (o método `HttpsUrl` tinha sido removido, mas ainda era usado em `DeliveryRequest.cs` e `ReceiptRequest.cs`) e em `AuthRegistration.cs` (a edição não commitada removia o esquema `X-Api-Key` da rota web e a checagem de tamanho mínimo das chaves). Compila e os 80 testes passam.
+- **Rota web no `version-test`** (API local em modo `Bubble`, pelo contrato de `docs/web/API-CONNECTOR.md`): sem chave ou com chave errada, 401; `clique_id` curto, 400 `clique_sem_id`; motorista inexistente, 200 `recusado` / `motorista_nao_autorizado`; cliente fora do pacote, 200 `recusado` / `fora_do_pacote`. Nenhum desses casos grava nada.
+- **Ainda não testado:** o caminho `aceito` e `repetido` (idempotência). Exige um cliente com saída `S` do dia para o motorista de teste, e a gravação altera a saída existente.
+- **Responsável (B1 e M6):** a API já grava os campos explícitos `quem lançou` (retorno), `quem coletou` (canhoto), `Reclamante` (divergência) e `motorista` (posição, conta corrente, escala). A decisão é que buscas da logística e regras de privacidade passem a usar esses campos, e não `Created By`. A mudança é no Bubble e ainda não foi feita.
+
 ## 1. O projeto
 
 Sistema de rotas e caixas dos motoristas da Comprover. Hoje ele é a página `motorista` do Bubble (e `motorista_onibus` para os ônibus). O objetivo é um **micro-serviço .NET** que atenda a página web e um **APK offline**, com o mesmo fluxo de backend.
