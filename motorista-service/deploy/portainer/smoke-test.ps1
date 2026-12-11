@@ -16,7 +16,7 @@ function Invoke-Probe([string]$method, [string]$path, [hashtable]$headers = @{},
         return [pscustomobject]@{ Status = [int]$response.StatusCode; Content = [string]$response.Content }
     } catch {
         if ($null -eq $_.Exception.Response) { throw }
-        return [pscustomobject]@{ Status = [int]$_.Exception.Response.StatusCode; Content = '' }
+        return [pscustomobject]@{ Status = [int]$_.Exception.Response.StatusCode; Content = [string]$_.ErrorDetails.Message }
     }
 }
 
@@ -45,6 +45,7 @@ if ($env:WEB_API_KEY) {
     $withKey = Invoke-Probe 'POST' '/v1/web/eventos' @{ 'X-Api-Key' = $env:WEB_API_KEY } $body
     $expected = $withKey.Status -eq 200 -and $withKey.Content -match 'motorista_nao_autorizado'
     Assert-Check 'chave aceita e Bubble consultado (motorista inexistente)' $expected "HTTP $($withKey.Status)"
+    if (-not $expected) { Write-Host "Resposta da API: $($withKey.Content)" -ForegroundColor Yellow }
 } else {
     Write-Host 'AVISO: WEB_API_KEY não definida; teste com chave pulado.' -ForegroundColor Yellow
 }
