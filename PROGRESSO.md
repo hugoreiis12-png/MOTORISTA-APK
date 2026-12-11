@@ -1,4 +1,4 @@
-# MOTORISTA APK — progresso até 10/12/2026
+# MOTORISTA APK — progresso até 11/12/2026
 
 Documento de continuidade: o que já foi decidido e feito, o estado atual e por onde seguir.
 
@@ -9,6 +9,51 @@ Documento de continuidade: o que já foi decidido e feito, o estado atual e por 
 - **Rota web no `version-test`** (API local em modo `Bubble`, pelo contrato de `docs/web/API-CONNECTOR.md`): sem chave ou com chave errada, 401; `clique_id` curto, 400 `clique_sem_id`; motorista inexistente, 200 `recusado` / `motorista_nao_autorizado`; cliente fora do pacote, 200 `recusado` / `fora_do_pacote`. Nenhum desses casos grava nada.
 - **Ainda não testado:** o caminho `aceito` e `repetido` (idempotência). Exige um cliente com saída `S` do dia para o motorista de teste, e a gravação altera a saída existente.
 - **Responsável (B1 e M6):** a API já grava os campos explícitos `quem lançou` (retorno), `quem coletou` (canhoto), `Reclamante` (divergência) e `motorista` (posição, conta corrente, escala). A decisão é que buscas da logística e regras de privacidade passem a usar esses campos, e não `Created By`. A mudança é no Bubble e ainda não foi feita.
+
+### Atualização 11/12/2026 (noite): M1 montado no Bubble, teste real pendente
+Trabalho feito no editor do Bubble, app `comprover`, **só no `version-test`** (nunca "Implantar"/Deploy, nunca a base live). Nada foi enviado à API ainda pelo botão migrado.
+
+**Plugin "Motorista API" (API Connector), chamada `enviar_evento`**
+- POST `https://motorista-apk.comproveplat.com/v1/web/eventos`, cabeçalho `X-Api-Key` (a chave fica só no plugin; não está neste repositório).
+- Corpo JSON salvo e conferido depois de dois recarregamentos: `clique_id`, `motorista_id`, `tipo`, `ocorrido_em`, `payload` (parâmetros dinâmicos, "Private" desmarcado nos cinco).
+- Retornos declarados: `status`, `motivo`, `mensagem` (texto).
+- **Inicializada** com valores de teste (`clique_id` fixo, `motorista_id` `1x2`, `tipo` inválido `inicializacao_teste`, `payload` `{}`). A API respondeu 200 `recusado` / `tipo_desconhecido`, sem gravar. Esses valores continuam no plugin e são inofensivos: os valores do passo os sobrescrevem. Uma chamada de inicialização feita com o corpo quebrado pode ou não ter chegado à API (não dá para saber pelo Bubble).
+- Aprendizado: uma chamada de plugin só aparece como ação no workflow depois de inicializada com sucesso (HTTP 2xx). O texto "ocorreu em", "carga útil" e "o que eles" nas telas do editor é tradução automática do Chrome para `ocorrido_em` e `payload`; os parâmetros estão corretos.
+
+**Botão migrado (M1)**
+- Botão `Button Registrar Retorno2.2` (`bTbad1`, texto "Registrador"/"Registrar") no popup `Popup Retorno motorista ceasa` (`bTbaH1`).
+- Workflow original "This element is clicked" **desativado, não apagado**. Cópia ativa: **"Registrar via API (cópia)"** (id do item `bXqjA0`; URL `…tab=Workflow&type=page&version=test&wf_item=bXqjA0`).
+- Na cópia: Passo 1 "Mostrar espera" e Passo 2 **"Motorista API - enviar_evento"** (`wf_item=bXqmK0`), seguidos ainda pelos **8 passos antigos de gravação** (posição geográfica, lista de controle de assinaturas, conta corrente motorista e ajudante, alterações em conta atual, etc.). **Eles ainda não foram removidos**: o clique grava pela API e pelo caminho antigo ao mesmo tempo, só no `version-test`. A remoção está planejada para depois da validação.
+- Campos do passo 2 (todos conferidos na tela):
+  - `clique_id`: `"` + data/hora atual em ISO estendido simplificado + `"` (ex.: `2026-12-11T20:28:06.305Z`).
+  - `motorista_id`: `"` + ID exclusivo do `cpf` do cabeçalho2 do `Grupo2` + `"` (mesma expressão do original; o `Grupo2` foi escolhido por ter os estados `cpf` e `Estado de`).
+  - `tipo`: `"retorno_registrado"`.
+  - `ocorrido_em`: `"` + data/hora atual ISO + `"`.
+  - `payload`: `{"cliente_id":"<ID único do valor da SearchBox nome saida cliente1.3>","caixas":{"bandeja":<Input Quantidade de bandeja1.2>,"maloqueira":<Quantidade de Maloqueira1.2>,"caixotao":<Input Quantidade de caixotão1.2>,"isopor":<Input Quantidade de outros1.2>},"motivo_nao_coleta":"","latitude":<coordenada do gpstraker, split por "," item 1>,"longitude":<… item 2>}` (números sem aspas). "Caixa pq" na tela é `maloqueira` no payload. Existem elementos homônimos no popup de Teresópolis (`bUkRg`); foram escolhidos os do popup Ceasa (`bTbaZ1` bandeja, `bTbac1` maloqueira, `bTbaT1` caixotão, `bTbaW1` outros). Só bandeja e maloqueira foram confirmados por id no export; caixotão e isopor ainda precisam ser conferidos.
+- **Desvio do contrato:** o contrato (`docs/web/API-CONNECTOR.md`) pede `clique_id` com 20 caracteres aleatórios em estado personalizado. O Bubble não tem aleatório nativo; por decisão do usuário foi usada só a data/hora com milissegundos. Como o evento na API é identificado por `web:{motorista}:{clique_id}`, basta ser único por clique.
+- **Risco conhecido:** campo de quantidade vazio gera JSON inválido (`"bandeja":,`) e a API responde 400. Se aparecer no teste, usar valor padrão 0 (M5 já prevê inputs com valor inicial 0).
+
+**Correção do botão "Registrar Retorno de Caixa" (`bTkIa`)**
+- Ele ficou solto na raiz da página, largura total, depois de uma seleção por clique no canvas. No live ele fica dentro do `Grupo XZ`, logo após `Ícone atalho Registrar Retorno`. Foi arrastado de volta para essa posição pela árvore de elementos. As propriedades do botão eram idênticas às do live; só a posição na hierarquia diferia. No preview ele passou de 1690 px para 450 px de largura. A altura medida no preview é 108 px; **falta o usuário confirmar se é igual à do live**.
+
+**Teste real do M1 (pendente)**
+- Preview logado como `Hugo Teste` no `version-test` (`/version-test/motorista?cpf=…&estado=Rio de Janeiro`). Valores combinados: código `CL000500`, cliente `SUPER PAX - GUADALUPE` (`_id 1683231804045x727989008936468500`), Caixotão 1, Caixa pq 1, Isopor 1, Bandeja 1, sem "Não foi possível coletar".
+- **Bloqueio:** a página recusa o clique por regra existente de distância ("A distância entre você e o cliente é maior que o permitido!"): motorista em Teresópolis, cliente em Guadalupe (~88 km). Solução: simular a localização no Chrome (DevTools → Sensors → Location → latitude `-22.8410941`, longitude `-43.3688786`), recarregar a página e refazer o preenchimento. A latitude/longitude gravada será a simulada (só teste).
+- Registros de teste a limpar depois (o `cleanup-ledger.txt` da sessão ficou fora do repositório, em área temporária): escala `1796998246961x170474503028104300` e saída `S` aberta `1796998623802x180684675455080600`, criadas na base de teste para o cliente CL000500. O teste deve gerar também registros novos (conta corrente `E`, posição geográfica, etc.), que também devem ser apagados.
+- Depois de validar: conferir a resposta (`status`, `motivo`), tratar as respostas conforme `API-CONNECTOR.md` seção 4 (ainda não implementado no workflow), remover os 8 passos antigos da cópia mantendo as ações de interface (Mostrar espera, estados, Hide, reset de inputs), desativar o evento "Do when condition is true" (`condição para action`) e só então passar ao M2.
+
+**Para retomar em outro ambiente**
+1. Abrir o editor: `https://scheduled.bubble.io/page?id=comprover&name=motorista&tab=Workflow&type=page&version=test&wf_item=bXqjA0` (Design: `…tab=Design&type=page&version=test`, com `&elements=<id>` para selecionar um elemento).
+2. Viewport do editor usado: ~1568×653. Na caixa "Adicionar" dos campos dinâmicos, o botão aparece à esquerda da linha com o cursor; clicar nele e depois na caixa de busca do menu (a busca usa nomes internos em inglês, ex.: `Current date`). Para digitar texto estático depois de um chip: Escape, clicar no fim do campo, `ctrl+End`, digitar. `setValue` por JavaScript no CodeMirror do plugin **não** persiste no Bubble; digitação de teclado persiste.
+3. Os scripts auxiliares do bridge (`find-by-name.mjs`, `flow-paths.mjs`, etc.) estavam em uma pasta temporária da sessão e **não** estão neste repositório. O token do bridge e a chave da API não são guardados aqui.
+4. Fora do Bubble: a stack `motorista` no Portainer continua apontando para o `version-test`. É possível testar sem a VM rodando a API local (`dotnet run` com user-secrets) e, para a página, um túnel temporário; ver conversa de 11/12 e a seção 4.5.
+
+**Pendências de segurança que continuam abertas**
+- Rotacionar `WEB_API_KEY` (apareceu no chat). O valor fixo de teste "BATATAZS" no workflow `bTLLC0` da `motorista` deve ser removido antes de produção. Uma listagem de campos de plugins feita durante a sessão exibiu na saída da ferramenta um client secret do Google sem relação com o projeto: recomenda-se rotacioná-lo.
+
+**Estado do repositório**
+- Branch `feature/deploy-portainer`. Alterações commitadas junto com este texto: `smoke-test.ps1` (mostra a resposta da API quando a checagem da chave falha e lê o corpo do erro). Um comentário solto em `BubbleDataApiClient.cs` ficou fora do commit.
+- `motorista-service-front/` tem `.git` próprios aninhados (um em `motorista-service-front/` e outro em `Motorista-APK-Front/`); por isso a pasta continua fora deste commit. Decidir antes: remover os `.git` aninhados ou tratá-la como submódulo.
 
 ## 1. O projeto
 
@@ -107,7 +152,7 @@ Método para cada botão: copiar o workflow, desativar o original sem apagar, tr
 
 | # | Botão | Situação |
 |---|---|---|
-| M1 | Retorno: "Registrar" do **Popup Retorno motorista ceasa** | **Em andamento.** Desativar também o evento "Do when condition is true" (`condição para action`), que cria retorno pelo alerta de lançamento duplicado. O popup de Teresópolis não é aberto por nenhum workflow ativo: fica como está |
+| M1 | Retorno: "Registrar" do **Popup Retorno motorista ceasa** | **Em andamento.** Passo `enviar_evento` montado na cópia; teste real bloqueado pela regra de distância (ver "Atualização 11/12/2026 (noite)"). Desativar também o evento "Do when condition is true" (`condição para action`), que cria retorno pelo alerta de lançamento duplicado. O popup de Teresópolis não é aberto por nenhum workflow ativo: fica como está |
 | M2 | Entrega ("Confirme Suas Entregas") | A fazer. Mostrar "enviando" durante a chamada |
 | M3 | Foto do canhoto (`LEITOR MOTORISTA`) | A fazer. Antes: ajustar a privacidade de `erro nota` (M6). A página continua mandando o e-mail quando receber `nota_nao_encontrada` |
 | M4 | Recolhido, fim de rota e aviso da carteira | A fazer. No fim de rota, manter a ação que cria a posição |
