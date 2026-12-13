@@ -72,7 +72,7 @@ public sealed class BubbleIdempotencyTests
         Assert.True((await new BubbleGpsSink(Client()).WriteAsync(TestData.Driver, batchId, points, default)).Written);
         Assert.True((await new BubbleGpsSink(Client()).WriteAsync(TestData.Driver, batchId, points, default)).Written);
 
-        Assert.All(_bubble.Rows, row => Assert.Equal(TestData.Start, (DateTimeOffset)row["registrado_em"]!));
+        Assert.All(_bubble.Rows, row => Assert.Equal(TestData.Start.ToUnixTimeMilliseconds(), (long?)row["registrado_em"]));
         Assert.Equal(["1", "1", "2"], _bubble.Rows.Select(row => (string?)row["latitude"]).Order());
     }
 
@@ -102,7 +102,7 @@ public sealed class BubbleIdempotencyTests
         await new BubbleShiftDataSource(Client()).LoadAsync(TestData.Driver, new DateOnly(2026, 12, 9), default);
 
         var query = Assert.Single(_bubble.Searches, search => search.Contains("contacorrente"));
-        Assert.Contains("2026-12-08T15:59:59.999-03:00", query);
+        Assert.Contains("1796756399999", query);
     }
 
     [Fact]

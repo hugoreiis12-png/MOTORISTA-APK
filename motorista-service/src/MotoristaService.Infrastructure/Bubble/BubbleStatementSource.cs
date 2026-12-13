@@ -39,7 +39,7 @@ public sealed class BubbleStatementSource(BubbleDataApiClient client) : IStateme
 
         var names = await LoadNamesAsync(entries, cancellationToken);
         return names is null ? null : new DriverStatement(Sum(collected), entries
-            .OrderByDescending(row => row.GetProperty("Modified Date").GetDateTimeOffset())
+            .OrderByDescending(row => BubbleDate.Read(row.GetProperty("Modified Date")))
             .Select(row => ToEntry(row, names))
             .ToList());
     }
@@ -62,7 +62,7 @@ public sealed class BubbleStatementSource(BubbleDataApiClient client) : IStateme
 
     private static StatementEntry ToEntry(JsonElement row, IReadOnlyDictionary<string, string?> names) => new(
         Text(row, "_id")!,
-        row.GetProperty("Created Date").GetDateTimeOffset(),
+        BubbleDate.Read(row.GetProperty("Created Date")),
         Text(row, Customer) is { } customer ? names.GetValueOrDefault(customer) : null,
         Text(row, Operation),
         EntryBoxes.ToDictionary(box => box, box => Quantity(row, box)),

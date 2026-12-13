@@ -1,0 +1,103 @@
+{
+  "schemaVersion": 1,
+  "tool": "@esteira/cli",
+  "adaptersVersion": 1,
+  "generatedAt": "2026-12-10T03:48:56.765Z",
+  "profile": {
+    "schemaVersion": 1,
+    "root": "/Users/hugo/Desktop/MOTORISTA APK/MOTORISTA-APK",
+    "generatedAt": "2026-12-10T03:48:56.765Z",
+    "files": {
+      "total": 109,
+      "signatures": {
+        ".cs": 92,
+        ".md": 5,
+        ".csproj": 4,
+        ".json": 3,
+        ".gitignore": 1,
+        ".slnx": 1,
+        ".mmd": 1,
+        ".sql": 1,
+        ".config": 1
+      }
+    },
+    "languages": [
+      {
+        "id": "dotnet",
+        "confidence": 0.9,
+        "runtime": {
+          "dotnet": "8.0.x"
+        },
+        "packageManager": "nuget",
+        "frameworks": [],
+        "evidence": [
+          "*.csproj"
+        ],
+        "commands": {
+          "test": "dotnet test",
+          "lint": null,
+          "typecheck": null,
+          "build": "dotnet build"
+        },
+        "installCommand": null
+      }
+    ],
+    "monorepo": {
+      "isMonorepo": false,
+      "tool": null,
+      "layout": []
+    },
+    "infra": {
+      "containers": false,
+      "kubernetes": false,
+      "helm": false,
+      "terraform": false,
+      "ansible": false,
+      "argocd": false,
+      "ciProviders": [],
+      "hasPipelines": false
+    },
+    "commands": {
+      "lint": null,
+      "typecheck": null,
+      "test": "dotnet test",
+      "build": "dotnet build"
+    },
+    "gaps": [
+      {
+        "id": "no-lint-command",
+        "message": "Nenhum comando de lint detectado — o gate usa só as checagens embutidas."
+      }
+    ],
+    "warnings": [],
+    "subprojects": []
+  },
+  "gate": {
+    "mode": "block",
+    "blockAt": "medium",
+    "maxFileBytes": 5242880,
+    "playground": {
+      "enabled": true,
+      "baseline": true,
+      "timeoutMs": 120000
+    },
+    "push": {
+      "requireAttestation": true
+    },
+    "gates": []
+  },
+  "audit": {
+    "sources": [
+      "local",
+      "github"
+    ],
+    "schedule": "daily",
+    "failOn": "high"
+  },
+  "llm": {
+    "enabled": true,
+    "endpoint": "http://192.168.0.140:11434",
+    "model": "hermes3:8b",
+    "timeoutMs": 60000
+  }
+}

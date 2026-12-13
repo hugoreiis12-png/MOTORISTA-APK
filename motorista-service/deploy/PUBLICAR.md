@@ -22,7 +22,7 @@ A stack tem dois containers: a API e um `cloudflared` só dela. Nenhuma porta da
 ^/(v1/web/eventos|health)$
 ```
 
-O **Path** publica só o que a página usa. As rotas do APK ficam fora da internet até a fase do APK. Antes de abri-las, corrija o limite de login (I3): atrás do túnel, todos os motoristas chegam com o mesmo IP.
+O **Path** publica só o que a página usa. As rotas do APK ficam fora da internet até a fase do APK. O limite de login (I3) usa o `CF-Connecting-IP` fornecido pelo Cloudflare; mantenha a API sem `ports` publicados e acessível somente pelo `cloudflared`, para que clientes não possam forjar esse cabeçalho.
 
 ## 2. Criar a stack no Portainer
 

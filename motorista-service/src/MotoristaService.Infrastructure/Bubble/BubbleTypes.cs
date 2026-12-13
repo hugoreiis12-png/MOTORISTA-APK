@@ -11,6 +11,8 @@ internal static class BubbleTypes
     public const string Schedule = "escala";
     public const string RouteEnd = "fimderota";
     public const string CurrentAccount = "contacorrente";
+    // A privacidade do Bubble libera o registro criado pela API para quem tem o mesmo CNPJ.
+    public const string CompanyDocumentField = "cnpj da empresa que lançou";
     public const string ArrivalDivergence = "divergencianachegada";
     public const string Pickup = "recolhimentos";
     public const string Signature = "controledeassinaturas";

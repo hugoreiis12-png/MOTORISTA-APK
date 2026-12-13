@@ -52,11 +52,14 @@ public sealed class BubbleDeliveryTests
     {
         AddDeparture("s1", -10, hoursBefore: 5);
         AddDeparture("s2", -5, hoursBefore: 2);
+        Add("cadastrodeparceiroseusuários", Me, new() { ["Created By"] = "conta1" });
+        Add("user", "conta1", new() { ["CNPJ ou cpf"] = "11222333000181" });
 
         await SendAsync(Delivery(counted: 12));
 
         var divergence = Assert.Single(OfType("divergencianachegada"));
         Assert.Equal((-3m, Me, "Galpão"), ((decimal)divergence["caixotão diferenca"]!, (string?)divergence["Reclamante"], (string?)divergence["passo anterior"]));
+        Assert.Equal("11222333000181", (string?)divergence["cnpj da empresa que lançou"]);
         Assert.Equal((-10m, -2m), ((decimal)Row("s1")["Caixotão"]!, (decimal)Row("s2")["Caixotão"]!));
         Assert.True((bool)Row("s2")["Alteração"]!);
     }

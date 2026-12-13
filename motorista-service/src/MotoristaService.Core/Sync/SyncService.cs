@@ -36,19 +36,7 @@ public sealed class SyncService(
     // Evento avulso de quem está online. Clique duplo não pode criar dois registros: o segundo espera o primeiro.
     public async Task<SyncEventResult> ApplyOnlineAsync(
         TenantContext context, OfflinePackage package, SyncEvent syncEvent, CancellationToken cancellationToken)
-    {
-        if (!_running.TryAdd(syncEvent.Id, 0))
-            return new SyncEventResult(syncEvent.Id, SyncEventStatus.Pending, SyncRejectionReasons.AlreadyRunning);
-
-        try
-        {
-            return await ProcessEventAsync(context, package, syncEvent, cancellationToken);
-        }
-        finally
-        {
-            _running.TryRemove(syncEvent.Id, out _);
-        }
-    }
+        => await ProcessEventAsync(context, package, syncEvent, cancellationToken);
 
     private async Task<List<SyncEventResult>> ProcessInOrderAsync(
         TenantContext context,
@@ -76,6 +64,27 @@ public sealed class SyncService(
     }
 
     private async Task<SyncEventResult> ProcessEventAsync(
+        TenantContext context,
+        OfflinePackage package,
+        SyncEvent syncEvent,
+        CancellationToken cancellationToken)
+    {
+        // Serialize the same event across concurrent push requests too. Without this,
+        // two requests could both observe an empty ledger and race on Bubble's create.
+        if (!_running.TryAdd(syncEvent.Id, 0))
+            return new SyncEventResult(syncEvent.Id, SyncEventStatus.Pending, SyncRejectionReasons.AlreadyRunning);
+
+        try
+        {
+            return await ProcessEventCoreAsync(context, package, syncEvent, cancellationToken);
+        }
+        finally
+        {
+            _running.TryRemove(syncEvent.Id, out _);
+        }
+    }
+
+    private async Task<SyncEventResult> ProcessEventCoreAsync(
         TenantContext context,
         OfflinePackage package,
         SyncEvent syncEvent,

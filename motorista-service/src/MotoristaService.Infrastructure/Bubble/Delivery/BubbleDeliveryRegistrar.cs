@@ -45,7 +45,11 @@ internal sealed class BubbleDeliveryRegistrar(BubbleDataApiClient client)
 
         var (differences, recorded) = await lookup.DifferencesAsync(departures);
         if (differences.Count > 0 && !recorded)
-            commands.Add(Divergence(request, personId, differences));
+        {
+            var person = await lookup.PartnerAsync(personId);
+            var document = person is { } me ? await lookup.AccountDocumentAsync(me) : null;
+            commands.Add(Divergence(request, personId, document, differences));
+        }
 
         commands.AddRange((await lookup.OpenReceiptsAsync()).Select(CustomerVisitCommands.Receipt));
         if (request.PhotoUrl is { } photo)
@@ -67,12 +71,14 @@ internal sealed class BubbleDeliveryRegistrar(BubbleDataApiClient client)
             request.EventId, request.OccurredAt, personId, request.Position, plate, hasDepartures ? null : request.CustomerId, operation: null);
     }
 
-    private static BubbleCommand Divergence(DeliveryRequest request, string personId, IReadOnlyDictionary<string, decimal> differences)
+    private static BubbleCommand Divergence(
+        DeliveryRequest request, string personId, string? document, IReadOnlyDictionary<string, decimal> differences)
     {
         var fields = new FieldSet()
             .Set(BubbleLookup.Customer, request.CustomerId)
             .Set("Reclamante", personId)
-            .Set("passo anterior", "Galpão");
+            .Set("passo anterior", "Galpão")
+            .Set(BubbleTypes.CompanyDocumentField, document);
         foreach (var (box, difference) in differences)
             fields.Set(DeliveryBoxes.All[box].Difference, difference);
         return BubbleCommand.Create(BubbleTypes.ArrivalDivergence, request.EventId, fields.Build());

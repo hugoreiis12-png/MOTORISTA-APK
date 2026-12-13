@@ -55,7 +55,7 @@ public sealed class FakeBubble : HttpMessageHandler
 
         var matches = Rows.Where(row => (row["_tipo"] is null || url.Contains($"/obj/{row["_tipo"]}?")) && constraints.All(c => Matches(row[(string)c!["key"]!], c)));
         if (url.Contains("descending=true"))
-            matches = matches.OrderByDescending(row => DateTimeOffset.Parse((string)row["Created Date"]!)).Take(1);
+            matches = matches.OrderByDescending(row => ReadDate(row["Created Date"])).Take(1);
 
         return Ok(new JsonObject
         {
@@ -88,11 +88,18 @@ public sealed class FakeBubble : HttpMessageHandler
         "equals" => JsonNode.DeepEquals(field, constraint["value"]),
         "in" => constraint["value"]!.AsArray().Any(value => JsonNode.DeepEquals(field, value)),
         "not equal" => !JsonNode.DeepEquals(field, constraint["value"]),
-        "greater than" => field is null || DateTimeOffset.Parse((string)field!) > DateTimeOffset.Parse((string)constraint["value"]!),
-        "less than" => field is null || DateTimeOffset.Parse((string)field!) < DateTimeOffset.Parse((string)constraint["value"]!),
+        "greater than" => field is null || ReadDate(field) > ReadDate(constraint["value"]),
+        "less than" => field is null || ReadDate(field) < ReadDate(constraint["value"]),
         "is_not_empty" => field is not null,
         _ => true,
     };
+
+    private static DateTimeOffset ReadDate(JsonNode? value)
+    {
+        if (value is JsonValue json && json.TryGetValue<long>(out var unixMilliseconds))
+            return DateTimeOffset.FromUnixTimeMilliseconds(unixMilliseconds);
+        return DateTimeOffset.Parse((string)value!);
+    }
 
     private static HttpResponseMessage Ok(string body) => new(HttpStatusCode.OK) { Content = new StringContent(body) };
 }

@@ -12,13 +12,6 @@ internal sealed class ReturnLookup(BubbleDataApiClient client, ReturnRequest req
 {
     public const string UnloadedAt = "hora de descarga";
 
-    // CNPJ da empresa dona do cadastro, sem formatar: a privacidade do Bubble compara o texto exato.
-    public async Task<string?> AccountDocumentAsync(JsonElement person) =>
-        Text(person, BubbleTypes.CreatorField) is { } accountId
-        && Text(await ByIdAsync(BubbleTypes.User, accountId), "CNPJ ou cpf") is { Length: > 0 } document
-            ? document
-            : null;
-
     // "L" é o retorno lançado pela loja: a página manda confirmar esse em vez de criar outro.
     public async Task<bool> HasStoreEntryAsync() =>
         (await SearchAsync(BubbleTypes.CurrentAccount, OfCustomer, BubbleConstraint.EqualTo(Operation, "L"))).Count > 0;
