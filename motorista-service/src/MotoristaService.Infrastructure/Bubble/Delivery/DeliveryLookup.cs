@@ -16,7 +16,7 @@ internal sealed class DeliveryLookup(BubbleDataApiClient client, DeliveryRequest
         var rows = await SearchAsync(BubbleTypes.CurrentAccount,
             [BubbleConstraint.EqualTo(Customer, request.CustomerId), BubbleConstraint.EqualTo(Operation, "S"), BubbleConstraint.EqualTo(DriverConfirmed, false),
                 .. BubbleConstraint.Between(CreatedDate, _day.Start - ShiftCalendar.DayLead, request.OccurredAt)]);
-        return rows.OrderBy(row => row.GetProperty(CreatedDate).GetDateTimeOffset()).ToList();
+        return rows.OrderBy(row => BubbleDate.Read(row.GetProperty(CreatedDate))).ToList();
     }
 
     public Task<IReadOnlyList<JsonElement>> OrdersAsync() => SearchAsync(BubbleTypes.CustomerOrder,

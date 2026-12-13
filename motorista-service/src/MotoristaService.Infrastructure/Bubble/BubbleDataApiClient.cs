@@ -21,7 +21,7 @@ public sealed class BubbleDataApiClient(HttpClient http, BubbleOptions options)
             ? ObjectPath(command.DataType)
             : $"{ObjectPath(command.DataType)}/{Uri.EscapeDataString(command.ThingId!)}";
         using var request = NewRequest(method, path);
-        request.Content = new StringContent(JsonSerializer.Serialize(command.Fields), Encoding.UTF8, JsonMediaType);
+        request.Content = new StringContent(SerializeBubbleJson(command.Fields), Encoding.UTF8, JsonMediaType);
         return await SendAsync(request, cancellationToken);
     }
 
@@ -31,7 +31,7 @@ public sealed class BubbleDataApiClient(HttpClient http, BubbleOptions options)
         CancellationToken cancellationToken)
     {
         using var request = NewRequest(HttpMethod.Post, $"{ObjectPath(dataType)}/bulk");
-        var lines = string.Join('\n', rows.Select(row => JsonSerializer.Serialize(row)));
+        var lines = string.Join('\n', rows.Select(SerializeBubbleJson));
         request.Content = new StringContent(lines, Encoding.UTF8, "text/plain");
         return await SendBulkAsync(request, cancellationToken);
     }
@@ -97,12 +97,28 @@ public sealed class BubbleDataApiClient(HttpClient http, BubbleOptions options)
     }
 
     private static string SerializeConstraints(IReadOnlyList<BubbleConstraint> constraints) =>
-        JsonSerializer.Serialize(constraints.Select(c => new Dictionary<string, object?>
+        SerializeBubbleJson(constraints.Select(c => new Dictionary<string, object?>
         {
             ["key"] = c.Key,
             ["constraint_type"] = c.ConstraintType,
             ["value"] = c.Value,
         }));
+
+    private static string SerializeBubbleJson(object value) => JsonSerializer.Serialize(value, BubbleJsonOptions);
+
+    private static readonly JsonSerializerOptions BubbleJsonOptions = new()
+    {
+        Converters = { new BubbleDateTimeOffsetConverter() },
+    };
+
+    private sealed class BubbleDateTimeOffsetConverter : System.Text.Json.Serialization.JsonConverter<DateTimeOffset>
+    {
+        public override DateTimeOffset Read(ref Utf8JsonReader reader, Type typeToConvert, JsonSerializerOptions options) =>
+            throw new NotSupportedException();
+
+        public override void Write(Utf8JsonWriter writer, DateTimeOffset value, JsonSerializerOptions options) =>
+            writer.WriteNumberValue(BubbleDate.ToUnixMilliseconds(value));
+    }
 
     private async Task<BubbleApplyResult> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
     {

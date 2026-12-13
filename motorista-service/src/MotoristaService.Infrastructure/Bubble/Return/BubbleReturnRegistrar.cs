@@ -66,7 +66,7 @@ internal sealed class BubbleReturnRegistrar(BubbleDataApiClient client)
             return Rejected(BubbleRejectionReasons.AccountWithoutDocument);
 
         var fields = await EntryFieldsAsync(request, person, customer, isHelper, lookup);
-        fields.Set("cnpj da empresa que lançou", document).Set("distância", distance).Set("distancia", distance);
+        fields.Set(BubbleTypes.CompanyDocumentField, document).Set("distância", distance).Set("distancia", distance);
         return await client.ExecuteAsync(BubbleCommand.Create(BubbleTypes.CurrentAccount, request.EventId, fields.Build()), cancellationToken);
     }
 
@@ -112,7 +112,7 @@ internal sealed class BubbleReturnRegistrar(BubbleDataApiClient client)
         ReturnRequest request, JsonElement departure, string personId, bool isHelper, ReturnLookup lookup)
     {
         var fields = new FieldSet().Set(ReturnLookup.DriverConfirmed, true).Set(ReturnLookup.UnloadedAt, request.OccurredAt);
-        if (departure.GetProperty("Created Date").GetDateTimeOffset() >= request.OccurredAt - CrewFixWindow)
+        if (BubbleDate.Read(departure.GetProperty("Created Date")) >= request.OccurredAt - CrewFixWindow)
         {
             var partnerId = await lookup.YesterdayPartnerAsync(personId, isHelper);
             fields.Set("motorista", isHelper ? partnerId : personId).Set("ajudante", isHelper ? personId : partnerId);

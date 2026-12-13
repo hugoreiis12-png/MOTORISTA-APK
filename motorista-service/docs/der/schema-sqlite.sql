@@ -55,10 +55,12 @@ CREATE TABLE IF NOT EXISTS arquivo_pendente (
   id TEXT PRIMARY KEY,
   evento_id TEXT REFERENCES evento_pendente (id),
   tipo TEXT NOT NULL CHECK (tipo IN ('foto', 'audio', 'assinatura')),
+  content_type TEXT NOT NULL DEFAULT 'image/jpeg',
   caminho_local TEXT NOT NULL,
   hash_sha256 TEXT NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('pendente', 'enviado', 'erro')),
   arquivo_remoto_id TEXT,                    -- id devolvido pelo POST /v1/arquivos
+  url_remota TEXT,                            -- URL incluída no payload antes do push associado
   criado_em TEXT NOT NULL
 );
 

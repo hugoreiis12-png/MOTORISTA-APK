@@ -1,8 +1,22 @@
-# MOTORISTA APK — progresso até 11/12/2026
+# MOTORISTA APK — progresso até 12/12/2026
 
 Documento de continuidade: o que já foi decidido e feito, o estado atual e por onde seguir.
 
-**Resumo:** a API está no ar no ambiente de teste (`version-test` do Bubble), atrás de um túnel da Cloudflare, e já é chamada pelo Bubble pelo API Connector. Entrega e foto do canhoto foram testadas no Bubble real. A próxima etapa é **migrar os botões da página `motorista`**, um por vez, começando pelo retorno de caixa. Depois vem a virada para o live e, em seguida, o APK.
+**Resumo:** a API está no ar no ambiente de teste (`version-test` do Bubble), atrás de um túnel da Cloudflare, e já é chamada pelo Bubble pelo API Connector. A migração dos botões da página `motorista` continua em andamento. Em paralelo, o APK avançou com os fluxos offline de retorno novo (B1) e confirmação de entrega (B3). As rotas do APK ainda não estão publicadas no túnel e esses dois fluxos ainda não foram validados em aparelho.
+
+### Atualização 12/12/2026: avanço do APK em paralelo à migração web
+- **Retorno novo (`retorno_registrado`):** o app permite buscar um cliente do pacote, preencher caixas, informar motivo de não coleta e capturar localização. Grava o evento na fila SQLite e tenta sincronizar; no modo demonstração ele permanece local e é identificado como não enviado.
+- **Clientes de retorno no pacote:** a tabela `cliente_retorno` foi acrescentada ao schema SQLite do app e conectada ao pull e aos dados de demonstração.
+- **Confirmação de entrega (`entrega_confirmada`):** saídas `S` não confirmadas são agrupadas por cliente. O app mostra a contagem esperada, coleta a contagem real por tipo de caixa, observações, localização e foto. `conferido` leva apenas os tipos cuja quantidade foi alterada.
+- **Fotos da entrega:** a foto é copiada para armazenamento persistente do app, associada ao evento por UUID e guardada na fila com hash SHA-256. Na sincronização, o app envia primeiro para `POST /v1/arquivos`, grava a URL devolvida e então envia o evento com `foto_url`. O mesmo `arquivo_id` e URL são reutilizados em reenvios.
+- **Proteção local das fotos:** os arquivos ficam no diretório privado Documents do app, mas não são criptografados pela chave SQLCipher do banco. Decidir/validar proteção em repouso antes de distribuir o APK.
+- **Atualização local:** entregas aceitas/repetidas atualizam as saídas locais mesmo quando são confirmadas numa sincronização manual posterior. Eventos pendentes são identificados na lista para evitar novo envio do mesmo cliente.
+- **Schema e documentação:** a fila de arquivos agora guarda `content_type` e `url_remota`; a migração SQLite acrescenta as colunas em bancos existentes. O schema SQLite e o DER foram atualizados.
+- **Validação do app (12/12/2026):** `npm ci`, `npm run typecheck` e `npx expo export --platform android` passaram; o bundle Android foi gerado em `/private/tmp/motorista-android-export`. Depois, Android SDK, `adb` e AVD `Motorista_API36` foram instalados; o development build compilou, instalou e abriu, mas ainda não foi possível concluir o login de demonstração via interação no emulador. Expo Go pode validar UI e alguns fluxos locais com dados fictícios, mas não SQLCipher. A API pública ainda responde 404 às rotas do APK, incluindo login, pull, push e arquivos.
+- **Backend APK (I3, sync e datas):** o rate limit de login particiona pelo `CF-Connecting-IP` válido, com fallback ao IP da conexão; eventos com o mesmo UUID agora são serializados mesmo quando chegam em requisições push concorrentes. A integração Bubble envia datas como Unix milliseconds e lê Unix ou ISO-8601. Build, suíte local e testes reais de GPS e `entrega_confirmada` contra a Data API passaram; ainda falta validar a fila no APK em aparelho. A API deve permanecer em instância única (I11): a Data API não torna atômicas a busca por `evento_id` e a criação, então não se pode prometer deduplicação entre múltiplas instâncias concorrentes.
+- **Validação local (12/12/2026):** backend compilado com `dotnet test ... --no-restore`; suíte aprovada, 80/80 testes. Os casos do FakeBubble cobrem Unix milliseconds, reenvio após resposta perdida e retomada sem duplicar.
+- **Data API real (`version-test`, 12/12/2026):** via `BubbleGpsSink`, inseridos 2 pontos identificados pelo lote `2835eb5a-3c07-4862-871a-5a779d68ee7f`; o reenvio permaneceu em 2 registros e os timestamps Unix milliseconds retornaram como ISO-8601 sem diferença de milissegundos. Também enviei `entrega_confirmada` para o cliente de teste em um recorte antigo, após confirmar que não havia saídas, canhotos ou pedidos; primeira aplicação e reenvio retornaram `Applied`, com um único registro e o horário Unix ms correto. Esses registros fake ficam no banco de teste até o APK estar 100%, conforme orientação. Limpar então os três `posiçãogeografica`: `1797110364971x831445952139001600`, `1797110364972x868073478950066700` e `1797110603365x234353732049888640`; lotes/eventos: `2835eb5a-3c07-4862-871a-5a779d68ee7f` (GPS) e `67f64ea8-f6d9-4619-8fb8-cd3df3f5f0ec` (`entrega_confirmada`).
+- **Repositório do app:** `Motorista-APK-Front/` tem um `.git` próprio, na branch `main`, com estas alterações locais. O repositório raiz continua mostrando a pasta como não rastreada; ainda falta decidir se ela será integrada ou tratada como submódulo.
 
 ### Atualização 11/12/2026
 - **Build:** a árvore de trabalho voltou a ser igual ao `HEAD` em `PayloadReader.cs` (o método `HttpsUrl` tinha sido removido, mas ainda era usado em `DeliveryRequest.cs` e `ReceiptRequest.cs`) e em `AuthRegistration.cs` (a edição não commitada removia o esquema `X-Api-Key` da rota web e a checagem de tamanho mínimo das chaves). Compila e os 80 testes passam.
@@ -90,9 +104,12 @@ Sistema de rotas e caixas dos motoristas da Comprover. Hoje ele é a página `mo
 
 ### 2.2 App `motorista-service-front/Motorista-APK-Front` (React Native/Expo)
 - Login, pull/push com fila SQLite, GPS em lotes e extrato, com SQLCipher e chave no SecureStore.
-- Entregas listadas por cliente. Entregas com caixas ficam desativadas até a câmera existir.
-- `npm run typecheck` e `npx expo export --platform android` passaram. Falta validar em aparelho, com development build.
-- **Ainda não está no Git** (pasta fora do commit).
+- **Retorno novo (B1):** formulário com seleção de cliente, quantidades, motivo opcional de não coleta e localização. Enfileira `retorno_registrado` com UUID e sincroniza pelo push já implementado.
+- **Entrega (B3):** agrupa saídas pendentes por cliente, compara a contagem real com a esperada e envia apenas as diferenças em `conferido`; captura observações, localização e foto obrigatória no app.
+- **Fila de fotos:** cópia persistente no aparelho, hash SHA-256, `arquivo_id` estável, upload via `/v1/arquivos` antes do evento e URL guardada para reenvios. A confirmação aceita/repetida atualiza a cópia local.
+- O modo de demonstração mantém eventos e fotos localmente e mostra que não foram enviados.
+- `npm run typecheck` e `npx expo export --platform android` passaram em 12/12/2026. Android SDK, `adb` e emulador foram instalados; AVD `Motorista_API36` (Android 36, Google APIs, ARM64) inicializa e aparece como `emulator-5554`. O development build compilou e foi instalado/aberto no AVD em 12/12/2026. A tela de login renderiza sem crash observado, mas a interação pelo teclado do emulador encerrou a Activity antes de concluir o login de demonstração; portanto, a persistência da fila SQLite/SQLCipher após reinício ainda não foi validada em aparelho.
+- A pasta tem repositório Git próprio (`main`) e alterações locais. No repositório raiz continua não rastreada; decidir se será incorporada ou tratada como submódulo.
 
 ### 2.3 Backend `motorista-service` (.NET 10, arquitetura hexagonal)
 - `Core` sem IO, com serviços e portas. `Infrastructure` com adaptadores para Bubble e memória. `Api` com minimal APIs, JWT HS256 para o APK e chave para a página.
@@ -169,7 +186,7 @@ Método para cada botão: copiar o workflow, desativar o original sem apagar, tr
 | B4 | Média | Divergência | Depende da privacidade (M6) |
 | B7 | Média | Canhoto | E-mails de erro de nota ficam na página (M3) |
 | B8 | Adiado | Ônibus | Checklist, início e fim de viagem e dados no pull |
-| B9 | Baixa | Arquivos no APK | Fase do APK, junto com a câmera |
+| B9 | Média | Arquivos no APK | Cliente já captura e enfileira a foto; publicar `/v1/arquivos`, validar upload e URL do armazenamento Bubble no APK e testar reenvio após falha |
 | B10 | Média | Testes reais | Recolhimento, fim de rota, aviso da carteira, extrato e pull com escala completa |
 | B11 | Baixa | Página `motorista` | Identificar 10 ações de plugin, 1 `DeleteListOfThings` e o papel do tipo `agenda` |
 | B12 | Baixa | Multi-tenant | Organização, operação e filial fixas na configuração |
@@ -178,13 +195,13 @@ Método para cada botão: copiar o workflow, desativar o original sem apagar, tr
 | # | Prioridade | Tema | O que falta |
 |---|---|---|---|
 | I2 | Alta | Logs e auditoria | Logs estruturados e id por requisição. Opcional: auditoria em SQLite na VM, com EF Core, antes do live |
-| I3 | Alta | Limite de login | É por IP. Atrás do túnel, todos chegam com o mesmo IP. Corrigir antes de publicar as rotas do APK |
+| I3 | Alta | Limite de login | Código agora usa `CF-Connecting-IP` validado (com fallback ao IP da conexão); a API precisa continuar sem porta publicada e acessível externamente apenas pelo Cloudflare Tunnel |
 | I4 | Alta | Revogação | Motorista desativado continua com acesso pelo APK por até 48h |
 | I5 | Alta | CI | `.github/workflows/esteira-ci.yml` gerado, não commitado. Ajustar para .NET `10.0.x` e `motorista-service/MotoristaService.slnx` |
 | I7 | Média | Health check | Verificar também o acesso ao Bubble |
 | I8 | Média | Documentação | OpenAPI |
 | I10 | Alta | Virada para o live | Ver 4.4 |
-| I11 | Média | Uma cópia só | A proteção contra clique duplo fica na memória do processo: não escalar a API para mais de um container |
+| I11 | Alta | Uma cópia só | Ledger de sync fica em memória e busca `evento_id` antes de criar no Bubble; manter uma única instância. Validar concorrência e retomada de fila no ambiente Bubble, pois a Data API não oferece transação/índice único para tornar busca+criação atômica |
 
 ### 4.4 Virada da página para o live
 1. Todos os botões migrados e testados no `version-test`.
@@ -193,12 +210,25 @@ Método para cada botão: copiar o workflow, desativar o original sem apagar, tr
 4. Na stack, criar `BUBBLE_USE_LIVE=true` e refazer o deploy. Para continuar testando depois, criar outra stack, com outro túnel e outra chave.
 5. Repetir o teste sem gravação e acompanhar o primeiro motorista.
 
-### 4.5 Fase do APK (depois da página)
+### 4.5 APK (trabalho em paralelo à migração web)
 - Preencher `BUBBLE_HASH_SUFFIX` com o valor real (workflow `logar_encriptografado`; o mesmo sufixo serve para CPF e senha).
-- Corrigir I3 e publicar no túnel as rotas do APK (login, pull, push, GPS, extrato).
-- Câmera com Expo e envio de fotos (B9).
-- Validar em aparelho com development build (SQLCipher); sincronização em segundo plano; distribuição (Play Store ou MDM).
-- Commitar a pasta do app.
+- Publicar no túnel as rotas do APK (login, pull, push, GPS, extrato e arquivos), depois de validar `CF-Connecting-IP` no ambiente de produção. Hoje elas continuam respondendo 404 publicamente.
+- Validar a conversão de datas Bubble em Unix milliseconds na Data API e a retomada idempotente da fila após falha/resposta perdida; a API do APK mantém datas ISO-8601.
+- Testar `retorno_registrado` e `entrega_confirmada` ponta a ponta em `version-test`, incluindo resposta recusada, reenvio e retomada da fila após falha de upload.
+- Validar em aparelho com development build (SQLCipher), câmera e definir/verificar a proteção dos arquivos de foto locais.
+- Implementar foto/leitura completa do canhoto (B7) e check-in/saída (B5); sincronização em segundo plano e distribuição (Play Store ou MDM) seguem posteriores.
+- Resolver a integração do repositório Git aninhado e então versionar a pasta do app no repositório principal, se essa for a opção escolhida.
+
+#### Plano de validação do APK: Expo Go e development build
+
+| Etapa | O que validar | Limite / pré-requisito | Situação |
+|---|---|---|---|
+| Expo Go — demonstração local | Abertura, login demo, pacote fictício, navegação, retorno novo, evento na fila, bloqueio de duplicidade, GPS com permissão, tela de entrega, captura de foto, cópia local/hash e extrato demo. Reabrir o app e confirmar a persistência local. | Sem `EXPO_PUBLIC_API_URL`; usar apenas dados fictícios. O app aplica `PRAGMA key`, mas Expo Go não inclui SQLCipher: o banco fica sem criptografia. Não usar dados reais nem considerar isso validação de armazenamento protegido. | Pronto para iniciar com `npm run start:lan`; fluxo ainda não percorrido com sucesso. |
+| Development build — armazenamento e dispositivo | Confirmar SQLCipher (`PRAGMA cipher_version`), criar retorno/entrega offline, encerrar e reabrir o app, confirmar UUID/status/foto na fila e validar permissões/câmera em Android. | Requer o APK próprio; Expo Go não substitui esta etapa. Fotos ficam no diretório privado, mas não criptografadas; definir proteção antes da distribuição. | APK instalado no AVD; login e fila ainda não validados. |
+| Integração real — Bubble `version-test` | Login e pull com pacote real; push de retorno e entrega, Unix milliseconds, resposta recusada, reenvio com o mesmo UUID, resposta perdida, retomada da fila e upload de foto com URL estável. Confirmar ausência de duplicidade no Bubble. | `BUBBLE_HASH_SUFFIX` ainda é provisório e as rotas do APK (login, pull, push, GPS, extrato e arquivos) ainda retornam 404 pelo túnel. Publicar primeiro em `version-test`; manter os registros fake já listados acima até a validação completa do APK e apagá-los no encerramento. | Bloqueado pela publicação/configuração das rotas; não iniciar sincronização real antes disso. |
+| Funcionalidades a implementar | B7 completo: vincular código/QR e foto do canhoto ao evento, enfileirar e sincronizar. B5: contrato/backend para check-in e saída com fotos. Executar B10 (recolhimento, fim de rota, aviso, extrato e pull completo) ponta a ponta. | A tela atual do canhoto só alerta o código lido e o botão apenas mostra aviso; check-in/saída são apenas demo e seus tipos não têm fluxo backend completo. | Pendente após estabilizar os fluxos já implementados. |
+
+**Uso do Expo Go:** iniciar em `Motorista-APK-Front` com `npm run start:lan`, manter computador e aparelho na mesma rede Wi-Fi e abrir o QR no Expo Go. Deixar `EXPO_PUBLIC_API_URL` vazio para manter o modo demo. Expo Go é um ciclo rápido de UI e fila local fictícia, não um substituto do APK protegido nem da integração Bubble.
 
 ### 4.6 Dependem da operação
 - **Repositório público:** o GitHub `MOTORISTA-APK` estava público. Torná-lo privado e configurar um token só de leitura no Portainer.
@@ -213,10 +243,11 @@ Método para cada botão: copiar o workflow, desativar o original sem apagar, tr
 
 ## 5. Próximos passos
 1. **Concluir M1** (retorno no popup ceasa) e testar com o MOTORISTA - BASE DE TESTE num cliente com saída `S` do dia.
-2. **Ajustar a privacidade (M6)** e migrar canhoto (M3) e entrega (M2).
-3. **Migrar os botões simples (M4)** e fechar os testes reais (B10).
-4. **Preparar o live:** I2, I5, I7 e a seção 4.4.
-5. **Fase do APK** (seção 4.5).
+2. Continuar M2–M7 no Bubble conforme a tabela 4.1; o código do APK para B1 e B3 já avançou em paralelo.
+3. Fazer build/testes do backend, validar datas Unix e reenvio idempotente contra `version-test`; então publicar as rotas do APK no túnel de teste e validar retorno e entrega com foto em aparelho.
+4. **Migrar os botões simples (M4)** e fechar os testes reais (B10).
+5. **Preparar o live:** I2, I5, I7 e a seção 4.4.
+6. Completar canhoto, check-in/saída, development build e distribuição do APK (seção 4.5).
 
 ## 6. Como rodar
 

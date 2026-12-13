@@ -42,11 +42,13 @@ public sealed class BubbleReceiptPhotoTests
     {
         var syncEvent = ByInvoice();
         _bubble.LoseNextPostResponse = true;
+        Add("user", "conta1", new() { ["CNPJ ou cpf"] = "11222333000181" });
 
         Assert.Equal(BubbleApplyStatus.Unavailable, (await SendAsync(syncEvent)).Status);
         Assert.Equal(new BubbleApplyResult(BubbleApplyStatus.Applied, "nota_nao_encontrada"), await SendAsync(syncEvent));
 
         var error = Assert.Single(OfType("erronota"));
+        Assert.Equal("11222333000181", (string?)error["cnpj da empresa que lançou"]);
         Assert.Equal(("012355", Issuer, "https://cdn.test/a.jpg"), ((string?)error["numero da nota"], (string?)error["cnpj do emissor"], (string?)error["url"]));
         Assert.Single(OfType("posiçãogeografica"));
     }

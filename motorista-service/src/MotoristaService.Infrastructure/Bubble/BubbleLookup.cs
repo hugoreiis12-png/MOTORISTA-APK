@@ -18,6 +18,13 @@ internal class BubbleLookup(BubbleDataApiClient client, Guid eventId, DateTimeOf
 
     public Task<JsonElement?> PartnerAsync(string id) => ByIdAsync(BubbleTypes.Partner, id);
 
+    // CNPJ da empresa dona do cadastro, sem formatar: a privacidade do Bubble compara o texto exato.
+    public async Task<string?> AccountDocumentAsync(JsonElement person) =>
+        Text(person, BubbleTypes.CreatorField) is { } accountId
+        && Text(await ByIdAsync(BubbleTypes.User, accountId), "CNPJ ou cpf") is { Length: > 0 } document
+            ? document
+            : null;
+
     public async Task<bool> WasCreatedAsync(string dataType) => (await CreatedByEventAsync(dataType)).Count > 0;
 
     // O Bubble recusa (400) gravar ou filtrar por referência a registro apagado.

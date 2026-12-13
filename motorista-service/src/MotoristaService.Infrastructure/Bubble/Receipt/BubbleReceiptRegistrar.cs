@@ -48,7 +48,7 @@ internal sealed class BubbleReceiptRegistrar(BubbleDataApiClient client)
         if (receipt is { } found && !WasCollectedLater(found, request))
             commands.Add(Signed(found, request, context, person, customer!.Value));
         if (receipt is null && !await lookup.WasReportedAsync())
-            commands.Add(InvoiceError(request, context));
+            commands.Add(InvoiceError(request, context, await lookup.AccountDocumentAsync(person)));
 
         var written = await CustomerVisitCommands.ExecuteAllAsync(client, commands, cancellationToken);
         if (written.Status != BubbleApplyStatus.Applied)
@@ -95,7 +95,7 @@ internal sealed class BubbleReceiptRegistrar(BubbleDataApiClient client)
         return Convert.ToHexStringLower(SHA256.HashData(Encoding.UTF8.GetBytes(content)));
     }
 
-    private static BubbleCommand InvoiceError(ReceiptRequest request, TenantContext context) =>
+    private static BubbleCommand InvoiceError(ReceiptRequest request, TenantContext context, string? document) =>
         new(BubbleOperation.Create, BubbleTypes.InvoiceError, null, new FieldSet()
             .Set("numero da nota", request.InvoiceNumber)
             .Set("cnpj do emissor", request.IssuerDocument)
@@ -103,12 +103,13 @@ internal sealed class BubbleReceiptRegistrar(BubbleDataApiClient client)
             .Set("ip", context.DeviceId.ToString())
             .Set("url", request.PhotoUrl)
             .Set("feito?", false)
+            .Set(BubbleTypes.CompanyDocumentField, document)
             .Build());
 
     // Evento atrasado na fila não troca uma foto mais nova.
     private static bool WasCollectedLater(JsonElement receipt, ReceiptRequest request) =>
         receipt.TryGetProperty(CollectedAt, out var collected) && collected.ValueKind == JsonValueKind.String
-        && collected.GetDateTimeOffset() > request.OccurredAt;
+        && BubbleDate.Read(collected) > request.OccurredAt;
 
     private static bool IsOfSameAccount(JsonElement person, JsonElement? customer) =>
         BubbleLookup.Text(person, BubbleTypes.CreatorField) is { } account && BubbleLookup.Text(customer, BubbleTypes.CreatorField) == account;

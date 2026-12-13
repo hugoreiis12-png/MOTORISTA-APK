@@ -12,3 +12,8 @@ storage/
 .env
 .env.*
 appsettings.*.local.json
+.esteira/runs/
+.esteira/tmp/
+.esteira/hooks/
+.esteira/heals/
+.esteira/backups/
