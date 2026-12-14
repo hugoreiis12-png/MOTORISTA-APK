@@ -2,8 +2,9 @@ using MotoristaService.Core.Tenancy;
 
 namespace MotoristaService.Core.Auth;
 
-// Role: campo "função" do cadastro (Motorista, Ajudante ou vazio).
-public sealed record UserCredential(string BubbleUserId, string Name, string PasswordHash, bool Active, string Role = "");
+// Role: "função" (Motorista, Ajudante ou vazio); Unit: "unidade" (texto); RegionId: id da "Região".
+public sealed record UserCredential(
+    string BubbleUserId, string Name, string PasswordHash, bool Active, string Role = "", string Unit = "", string RegionId = "");
 
 public abstract record CredentialLookup;
 

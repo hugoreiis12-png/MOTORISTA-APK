@@ -9,7 +9,8 @@ public sealed record LoginHttpRequest(
     [property: JsonPropertyName("cpf")] string? Cpf,
     [property: JsonPropertyName("documento")] string? Document,
     [property: JsonPropertyName("senha")] string? Password,
-    [property: JsonPropertyName("aparelho_id")] Guid DeviceId);
+    [property: JsonPropertyName("aparelho_id")] Guid DeviceId,
+    [property: JsonPropertyName("acesso")] string? Access = null);
 
 public sealed record LoginHttpResponse(
     [property: JsonPropertyName("token")] string Token,
@@ -33,10 +34,17 @@ public static class LoginEndpoints
         if (string.IsNullOrWhiteSpace(document) || string.IsNullOrEmpty(request.Password))
             return ApiErrors.BadRequest("login_invalido", "Informe CPF ou CNPJ, senha e aparelho.");
 
-        var result = await login.LoginAsync(new LoginRequest(document, request.Password, request.DeviceId), cancellationToken);
+        var result = await login.LoginAsync(
+            new LoginRequest(document, request.Password, request.DeviceId, request.Access ?? string.Empty), cancellationToken);
         return result switch
         {
             LoginSucceeded ok => Results.Ok(new LoginHttpResponse(ok.Token.Value, ok.Token.ExpiresAt, ok.Name)),
+            LoginFailed { Code: LoginFailureCode.UnknownAccess } =>
+                ApiErrors.BadRequest("acesso_invalido", "Este aplicativo não está configurado para uma unidade válida. Instale o aplicativo da sua unidade."),
+            LoginFailed { Code: LoginFailureCode.IncompleteRegistration } =>
+                Results.Json(new ApiErrorResponse("cadastro_incompleto", "Seu cadastro no Comprove está sem unidade, região ou função. Procure o seu gestor."), statusCode: StatusCodes.Status403Forbidden),
+            LoginFailed { Code: LoginFailureCode.WrongAccess } =>
+                Results.Json(new ApiErrorResponse("acesso_nao_permitido", "Seu cadastro não pertence a esta unidade. Procure o seu gestor."), statusCode: StatusCodes.Status403Forbidden),
             LoginFailed { Code: LoginFailureCode.Inactive } =>
                 Results.Json(new ApiErrorResponse("usuario_inativo", "Usuário inativo. Procure a operação."), statusCode: StatusCodes.Status403Forbidden),
             LoginFailed { Code: LoginFailureCode.NotDriver } =>

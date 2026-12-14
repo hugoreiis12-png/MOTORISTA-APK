@@ -116,15 +116,28 @@ public sealed class NewEndpointsSmokeTests : IDisposable
         Assert.Equal(expected, (await _client.PostAsync("/v1/arquivos", form)).StatusCode);
     }
 
-    [Fact]
-    public async Task Login_without_credentials_in_memory_is_rejected()
+    [Theory]
+    [InlineData("matriz")]
+    [InlineData("rdu")]
+    public async Task Login_without_credentials_in_memory_is_rejected(string access)
     {
         var response = await _client.PostAsJsonAsync("/v1/auth/login",
-            new { cpf = "123.456.789-09", senha = "qualquer", aparelho_id = Guid.NewGuid() });
+            new { cpf = "123.456.789-09", senha = "qualquer", aparelho_id = Guid.NewGuid(), acesso = access });
 
         Assert.Equal(HttpStatusCode.Unauthorized, response.StatusCode);
         var body = await response.Content.ReadFromJsonAsync<JsonElement>();
         Assert.Equal("credenciais_invalidas", body.GetProperty("codigo").GetString());
+    }
+
+    [Fact]
+    public async Task Login_from_an_app_without_access_is_refused()
+    {
+        var response = await _client.PostAsJsonAsync("/v1/auth/login",
+            new { documento = "123.456.789-09", senha = "qualquer", aparelho_id = Guid.NewGuid() });
+
+        Assert.Equal(HttpStatusCode.BadRequest, response.StatusCode);
+        var body = await response.Content.ReadFromJsonAsync<JsonElement>();
+        Assert.Equal("acesso_invalido", body.GetProperty("codigo").GetString());
     }
 
     private void Authenticate() =>

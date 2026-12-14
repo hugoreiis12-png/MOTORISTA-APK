@@ -43,7 +43,9 @@ public sealed class BubbleCredentialDirectory(BubbleDataApiClient client, Bubble
         Text(partner, "Nome"),
         Text(partner, "senha"),
         partner.TryGetProperty("ativo", out var active) && active.ValueKind == JsonValueKind.True,
-        Text(partner, "função"));
+        Text(partner, "função"),
+        Text(partner, "unidade"),
+        Text(partner, "Região"));
 
     private static string Text(JsonElement partner, string field) =>
         partner.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : string.Empty;

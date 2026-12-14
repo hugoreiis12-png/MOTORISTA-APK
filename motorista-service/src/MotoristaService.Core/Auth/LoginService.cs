@@ -1,13 +1,17 @@
 namespace MotoristaService.Core.Auth;
 
-public sealed record LoginRequest(string Cpf, string Password, Guid DeviceId);
+// AccessCode: o acesso (unidade) do APK que está fazendo o login.
+public sealed record LoginRequest(string Cpf, string Password, Guid DeviceId, string AccessCode);
 
 public enum LoginFailureCode
 {
     InvalidCredentials,
     Inactive,
     NotDriver,
-    Unavailable
+    Unavailable,
+    UnknownAccess,
+    IncompleteRegistration,
+    WrongAccess
 }
 
 public abstract record LoginResult;
@@ -20,11 +24,12 @@ public sealed class LoginService(
     ICredentialDirectory directory,
     IPasswordVerifier verifier,
     ITokenIssuer issuer,
-    TenancyDefaults tenancy)
+    TenancyDefaults tenancy,
+    AccessCatalog accesses)
 {
-    // Hash qualquer: mantém o tempo de resposta igual quando o CPF não existe.
     private static readonly HashSet<string> DriverRoles = ["Motorista", "Ajudante"];
 
+    // Hash qualquer: mantém o tempo de resposta igual quando o CPF não existe.
     private const string TimingDecoyHash = "0000000000000000000000000000000000000000000000000000000000000000";
 
     public async Task<LoginResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
@@ -33,16 +38,21 @@ public sealed class LoginService(
         if (!CpfFormat.IsValidLength(cpf) || request.DeviceId == Guid.Empty)
             return new LoginFailed(LoginFailureCode.InvalidCredentials);
 
+        // Acesso desconhecido é erro de configuração do APK: recusa antes de consultar o cadastro.
+        if (accesses.Find(request.AccessCode) is not { } access)
+            return new LoginFailed(LoginFailureCode.UnknownAccess);
+
         var lookup = await directory.FindByDocumentAsync(cpf, cancellationToken);
         return lookup switch
         {
             CredentialUnavailable => new LoginFailed(LoginFailureCode.Unavailable),
-            CredentialFound found => Authenticate(found.Credential, request),
+            CredentialFound found => Authenticate(found.Credential, request, access),
             _ => RejectUnknownUser(request.Password),
         };
     }
 
-    private LoginResult Authenticate(UserCredential credential, LoginRequest request)
+    // A senha vem primeiro: senha errada nunca revela status, função, unidade ou região do cadastro.
+    private LoginResult Authenticate(UserCredential credential, LoginRequest request, AccessPoint access)
     {
         if (!verifier.Verify(request.Password, credential.PasswordHash))
             return new LoginFailed(LoginFailureCode.InvalidCredentials);
@@ -50,13 +60,24 @@ public sealed class LoginService(
         if (!credential.Active)
             return new LoginFailed(LoginFailureCode.Inactive);
 
-        // O APK é da equipe do caminhão: o cadastro precisa estar com a função preenchida, como a página motorista exige.
+        if (IsIncomplete(credential))
+            return new LoginFailed(LoginFailureCode.IncompleteRegistration);
+
+        // O APK é da equipe do caminhão: a função precisa ser Motorista ou Ajudante, como a página motorista exige.
         if (!DriverRoles.Contains(credential.Role))
             return new LoginFailed(LoginFailureCode.NotDriver);
+
+        if (!access.Admits(credential))
+            return new LoginFailed(LoginFailureCode.WrongAccess);
 
         var context = tenancy.ForDriver(credential.BubbleUserId, request.DeviceId);
         return new LoginSucceeded(issuer.Issue(context), credential.Name);
     }
+
+    private static bool IsIncomplete(UserCredential credential) =>
+        string.IsNullOrWhiteSpace(credential.Role)
+        || string.IsNullOrWhiteSpace(credential.Unit)
+        || string.IsNullOrWhiteSpace(credential.RegionId);
 
     private LoginFailed RejectUnknownUser(string password)
     {
