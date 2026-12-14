@@ -2,7 +2,8 @@ using MotoristaService.Core.Tenancy;
 
 namespace MotoristaService.Core.Auth;
 
-public sealed record UserCredential(string BubbleUserId, string Name, string PasswordHash, bool Active);
+// Role: campo "função" do cadastro (Motorista, Ajudante ou vazio).
+public sealed record UserCredential(string BubbleUserId, string Name, string PasswordHash, bool Active, string Role = "");
 
 public abstract record CredentialLookup;
 
@@ -15,7 +16,8 @@ public sealed record CredentialUnavailable(string Reason) : CredentialLookup;
 // Base de usuários (hoje o cadastro de parceiros do Bubble). Não lança: falha vira CredentialUnavailable.
 public interface ICredentialDirectory
 {
-    Task<CredentialLookup> FindByCpfAsync(string cpfDigits, CancellationToken cancellationToken);
+    // CPF ou CNPJ, só dígitos.
+    Task<CredentialLookup> FindByDocumentAsync(string documentDigits, CancellationToken cancellationToken);
 
     Task<CredentialLookup> FindByIdAsync(string bubbleUserId, CancellationToken cancellationToken);
 }

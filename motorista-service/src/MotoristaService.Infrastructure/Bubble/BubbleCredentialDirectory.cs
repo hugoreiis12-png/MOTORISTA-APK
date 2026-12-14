@@ -12,9 +12,18 @@ public sealed class BubbleCredentialDirectory(BubbleDataApiClient client, Bubble
     // Sem este filtro, clientes e produtores do mesmo cadastro entrariam como motorista.
     private const string DriverPermission = "Logística básico";
 
-    // "Cpf" é cifrado no Bubble; a busca é pelo hash em "doc", como na página de login.
-    public Task<CredentialLookup> FindByCpfAsync(string cpfDigits, CancellationToken cancellationToken) =>
-        FindAsync(BubbleConstraint.EqualTo("doc", hasher.Hash(CpfFormat.Mask(cpfDigits))), cancellationToken);
+    // "Cpf" é cifrado no Bubble; a busca é pelo hash em "doc", como na página de login (com máscara e, se não achar, só dígitos).
+    public async Task<CredentialLookup> FindByDocumentAsync(string documentDigits, CancellationToken cancellationToken)
+    {
+        CredentialLookup result = new CredentialNotFound();
+        foreach (var text in CpfFormat.HashCandidates(documentDigits))
+        {
+            result = await FindAsync(BubbleConstraint.EqualTo("doc", hasher.Hash(text)), cancellationToken);
+            if (result is not CredentialNotFound)
+                return result;
+        }
+        return result;
+    }
 
     public Task<CredentialLookup> FindByIdAsync(string bubbleUserId, CancellationToken cancellationToken) =>
         FindAsync(BubbleConstraint.EqualTo("_id", bubbleUserId), cancellationToken);
@@ -33,7 +42,8 @@ public sealed class BubbleCredentialDirectory(BubbleDataApiClient client, Bubble
         partner.GetProperty("_id").GetString()!,
         Text(partner, "Nome"),
         Text(partner, "senha"),
-        partner.TryGetProperty("ativo", out var active) && active.ValueKind == JsonValueKind.True);
+        partner.TryGetProperty("ativo", out var active) && active.ValueKind == JsonValueKind.True,
+        Text(partner, "função"));
 
     private static string Text(JsonElement partner, string field) =>
         partner.TryGetProperty(field, out var value) && value.ValueKind == JsonValueKind.String ? value.GetString()! : string.Empty;

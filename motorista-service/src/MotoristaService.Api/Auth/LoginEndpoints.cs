@@ -7,6 +7,7 @@ namespace MotoristaService.Api.Auth;
 
 public sealed record LoginHttpRequest(
     [property: JsonPropertyName("cpf")] string? Cpf,
+    [property: JsonPropertyName("documento")] string? Document,
     [property: JsonPropertyName("senha")] string? Password,
     [property: JsonPropertyName("aparelho_id")] Guid DeviceId);
 
@@ -27,18 +28,22 @@ public static class LoginEndpoints
 
     private static async Task<IResult> LoginAsync(LoginHttpRequest request, LoginService login, CancellationToken cancellationToken)
     {
-        if (string.IsNullOrWhiteSpace(request.Cpf) || string.IsNullOrEmpty(request.Password))
-            return ApiErrors.BadRequest("login_invalido", "Informe CPF, senha e aparelho.");
+        // "documento" (CPF ou CNPJ) é o campo novo; "cpf" continua aceito para versões antigas do app.
+        var document = string.IsNullOrWhiteSpace(request.Document) ? request.Cpf : request.Document;
+        if (string.IsNullOrWhiteSpace(document) || string.IsNullOrEmpty(request.Password))
+            return ApiErrors.BadRequest("login_invalido", "Informe CPF ou CNPJ, senha e aparelho.");
 
-        var result = await login.LoginAsync(new LoginRequest(request.Cpf, request.Password, request.DeviceId), cancellationToken);
+        var result = await login.LoginAsync(new LoginRequest(document, request.Password, request.DeviceId), cancellationToken);
         return result switch
         {
             LoginSucceeded ok => Results.Ok(new LoginHttpResponse(ok.Token.Value, ok.Token.ExpiresAt, ok.Name)),
             LoginFailed { Code: LoginFailureCode.Inactive } =>
                 Results.Json(new ApiErrorResponse("usuario_inativo", "Usuário inativo. Procure a operação."), statusCode: StatusCodes.Status403Forbidden),
+            LoginFailed { Code: LoginFailureCode.NotDriver } =>
+                Results.Json(new ApiErrorResponse("nao_motorista", "Seu cadastro no Comprove não está como Motorista ou Ajudante. Procure a logística."), statusCode: StatusCodes.Status403Forbidden),
             LoginFailed { Code: LoginFailureCode.Unavailable } =>
                 ApiErrors.Unavailable("login_indisponivel", "Não foi possível validar o login agora. Tente novamente."),
-            _ => Results.Json(new ApiErrorResponse("credenciais_invalidas", "CPF ou senha incorretos."), statusCode: StatusCodes.Status401Unauthorized),
+            _ => Results.Json(new ApiErrorResponse("credenciais_invalidas", "CPF/CNPJ ou senha incorretos."), statusCode: StatusCodes.Status401Unauthorized),
         };
     }
 }
