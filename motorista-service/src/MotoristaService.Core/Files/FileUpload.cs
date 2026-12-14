@@ -28,6 +28,10 @@ public static class FileRules
         ["image/jpeg"] = ".jpg",
         ["image/png"] = ".png",
         ["image/webp"] = ".webp",
+        // áudio da entrega (gravação AAC do expo-audio no Android)
+        ["audio/mp4"] = ".m4a",
+        ["audio/m4a"] = ".m4a",
+        ["audio/aac"] = ".aac",
         ["audio/mp4"] = ".m4a",
         ["audio/aac"] = ".aac",
         ["audio/mpeg"] = ".mp3",

@@ -48,7 +48,7 @@ internal sealed class ShiftRows
         RowProjector.Project(ShiftTableMaps.Vehicle, Vehicles),
         RowProjector.Project(ShiftTableMaps.RouteEnd, RouteEnds),
         RowProjector.Project(ShiftTableMaps.Schedule, Schedules),
-        RowProjector.Project(ShiftTableMaps.CurrentAccount, Accounts),
+        RowProjector.CurrentAccounts(Accounts),
         RowProjector.CurrentAccountBoxes(Accounts),
         RowProjector.Project(ShiftTableMaps.Pickup, Pickups),
         RowProjector.Project(ShiftTableMaps.Signature, Signatures),

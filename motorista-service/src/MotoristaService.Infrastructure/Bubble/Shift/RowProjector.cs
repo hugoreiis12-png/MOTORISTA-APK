@@ -13,6 +13,16 @@ internal static class RowProjector
     public static IEnumerable<string> Ids(IEnumerable<JsonElement> things, string field) =>
         things.SelectMany(thing => thing.TryGetProperty(field, out var value) ? IdsIn(value) : []);
 
+    // O código da loja (token) não vai para o aparelho: só o aviso de que a entrega alterada vai pedir esse código.
+    public static ShiftTable CurrentAccounts(IEnumerable<JsonElement> accounts) =>
+        new(ShiftTableMaps.CurrentAccount.Table, accounts.Select(account =>
+        {
+            var row = new Dictionary<string, object?>(ProjectRow(ShiftTableMaps.CurrentAccount, account));
+            row["exige_codigo_loja"] = account.TryGetProperty("token", out var token)
+                && token.ValueKind == JsonValueKind.String && !string.IsNullOrWhiteSpace(token.GetString()) ? 1 : 0;
+            return (IReadOnlyDictionary<string, object?>)row;
+        }).ToList());
+
     // Colunas de caixa da conta corrente viram uma linha por tipo de caixa.
     public static ShiftTable CurrentAccountBoxes(IEnumerable<JsonElement> accounts) =>
         new("conta_corrente_caixa", accounts.SelectMany(BoxRows).ToList());

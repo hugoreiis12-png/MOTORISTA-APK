@@ -5,6 +5,8 @@ using MotoristaService.Core.Tenancy;
 using MotoristaService.Infrastructure.Bubble.Delivery;
 using MotoristaService.Infrastructure.Bubble.Receipt;
 using MotoristaService.Infrastructure.Bubble.Return;
+using MotoristaService.Infrastructure.Bubble.Route;
+using MotoristaService.Infrastructure.Bubble.StoreReturn;
 
 namespace MotoristaService.Infrastructure.Bubble;
 
@@ -15,6 +17,8 @@ public sealed class BubbleGateway(BubbleDataApiClient client) : IBubbleGateway
     private readonly BubbleReturnRegistrar _returns = new(client);
     private readonly BubbleDeliveryRegistrar _deliveries = new(client);
     private readonly BubbleReceiptRegistrar _receipts = new(client);
+    private readonly BubbleStoreReturnRegistrar _storeReturns = new(client);
+    private readonly BubbleRouteCloseRegistrar _routeCloses = new(client);
 
     public async Task<BubbleApplyResult> ApplyAsync(
         SyncEvent syncEvent,
@@ -30,6 +34,12 @@ public sealed class BubbleGateway(BubbleDataApiClient client) : IBubbleGateway
 
         if (syncEvent.Type == SyncEventTypes.ReceiptPhotographed)
             return await _receipts.ApplyAsync(syncEvent, context, cancellationToken);
+
+        if (syncEvent.Type == SyncEventTypes.StoreReturnConfirmed)
+            return await _storeReturns.ApplyAsync(syncEvent, context, package, cancellationToken);
+
+        if (syncEvent.Type == SyncEventTypes.RouteClosed)
+            return await _routeCloses.ApplyAsync(syncEvent, context, package, cancellationToken);
 
         var commands = BubbleEventMapper.Map(syncEvent);
         if (commands is null)
