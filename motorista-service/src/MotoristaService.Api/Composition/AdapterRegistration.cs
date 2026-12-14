@@ -29,6 +29,7 @@ public static class AdapterRegistration
         services.AddSingleton<IPackageSealer>(new HmacPackageSealer(AuthRegistration.RequiredSetting(configuration, "Auth:SigningKey")));
         services.AddSingleton<ISyncEventLedger, InMemorySyncEventLedger>();
         services.AddSingleton(ReadTenancy(configuration));
+        services.AddSingleton(ReadAccessCatalog(configuration));
         services.AddSingleton<IPasswordVerifier, Sha256PasswordVerifier>();
         AddIntegrations(services, configuration);
         return services;
@@ -63,6 +64,15 @@ public static class AdapterRegistration
         services.AddSingleton<IStatementSource, BubbleStatementSource>();
         services.AddSingleton<ICredentialDirectory, BubbleCredentialDirectory>();
         services.AddSingleton<IEventScopeSource, BubbleEventScope>();
+    }
+
+    // Access:Regions (ids da "Região") vale para todos os acessos; Access:Points:<código>:Unit separa as unidades.
+    private static AccessCatalog ReadAccessCatalog(IConfiguration configuration)
+    {
+        var regions = configuration.GetSection("Access:Regions").Get<string[]>()?.ToHashSet() ?? [];
+        return new AccessCatalog(configuration.GetSection("Access:Points").GetChildren()
+            .Select(point => new AccessPoint(point.Key, point["Unit"] ?? string.Empty, regions))
+            .Where(point => !string.IsNullOrWhiteSpace(point.Unit) && point.RegionIds.Count > 0));
     }
 
     private static TenancyDefaults ReadTenancy(IConfiguration configuration) => new(
