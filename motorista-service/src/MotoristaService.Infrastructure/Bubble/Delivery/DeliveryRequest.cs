@@ -12,7 +12,9 @@ internal sealed record DeliveryRequest(
     IReadOnlyDictionary<string, decimal> Counted,
     string? Notes,
     string? PhotoUrl,
-    GeoPoint Position)
+    GeoPoint Position,
+    string? StoreCode = null,
+    string? AudioUrl = null)
 {
     public static DeliveryRequest? Read(SyncEvent syncEvent)
     {
@@ -21,10 +23,13 @@ internal sealed record DeliveryRequest(
         var counted = ReadCounted(payload);
         var notes = payload.Text("observacoes")?.Trim();
         var photo = payload.HttpsUrl("foto_url");
+        var storeCode = payload.Text("codigo_loja")?.Trim();
+        var audio = payload.HttpsUrl("audio_url");
 
         // A página esconde as entregas enquanto não há posição.
         return GeoPoint.Read(payload) is { } position && payload.IsValid
-            ? new DeliveryRequest(syncEvent.Id, syncEvent.OccurredAt, customerId, counted, string.IsNullOrEmpty(notes) ? null : notes, photo, position)
+            ? new DeliveryRequest(syncEvent.Id, syncEvent.OccurredAt, customerId, counted, string.IsNullOrEmpty(notes) ? null : notes, photo, position,
+                string.IsNullOrEmpty(storeCode) ? null : storeCode, audio)
             : null;
     }
 
@@ -55,5 +60,6 @@ internal static class DeliveryBoxes
         ["maloqueira"] = ("Maloqueira", "maloqueira diferenca"),
         ["outros"] = ("outros", "outros diferenca"),
         ["isopor"] = ("isopor", "legumes diferença"),
+        ["agua_de_coco"] = ("Água de coco", "diferença água de coco"),
     };
 }

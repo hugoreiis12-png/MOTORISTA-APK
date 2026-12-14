@@ -13,7 +13,6 @@ public static class BubbleEventMapper
         [SyncEventTypes.ArrivalDivergence] = DeliveryCommands.ArrivalDivergence,
         [SyncEventTypes.PickupDone] = RouteCommands.PickupDone,
         [SyncEventTypes.ReceiptDelivered] = RouteCommands.ReceiptDelivered,
-        [SyncEventTypes.RouteClosed] = RouteCommands.RouteClosed,
         [SyncEventTypes.OrderDeliveryPhoto] = RouteCommands.OrderDeliveryPhoto,
         [SyncEventTypes.LicenseNoticeRead] = RouteCommands.LicenseNoticeRead,
         [SyncEventTypes.BusChecklist] = RouteCommands.BusChecklist,

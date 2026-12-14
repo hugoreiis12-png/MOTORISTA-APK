@@ -44,6 +44,9 @@ internal sealed class BubbleDeliveryRegistrar(BubbleDataApiClient client)
             commands.Add(await PositionAsync(request, personId, customer, departures.Count > 0, lookup));
 
         var (differences, recorded) = await lookup.DifferencesAsync(departures);
+        // Cliente com código da loja: a página só aceita a contagem alterada com o código de uma saída aberta.
+        if (differences.Count > 0 && !recorded && !StoreCodeMatches(departures, request.StoreCode))
+            return Rejected(BubbleRejectionReasons.WrongStoreCode);
         if (differences.Count > 0 && !recorded)
         {
             var person = await lookup.PartnerAsync(personId);
@@ -92,7 +95,8 @@ internal sealed class BubbleDeliveryRegistrar(BubbleDataApiClient client)
             .Set("data e hora de entrega", request.OccurredAt)
             .Set("distância", distance)
             .Set("URL FOTO", request.PhotoUrl)
-            .Set("Observações e placa", request.Notes);
+            .Set("Observações e placa", request.Notes)
+            .Set("audio", request.AudioUrl);
 
         // Saída é negativa no Bubble: contar 8 onde saíram 10 (diferença -2) leva -10 para -8.
         foreach (var (box, difference) in differences ?? new Dictionary<string, decimal>())
@@ -102,6 +106,12 @@ internal sealed class BubbleDeliveryRegistrar(BubbleDataApiClient client)
         }
 
         return BubbleCommand.Modify(BubbleTypes.CurrentAccount, BubbleLookup.Text(departure, "_id")!, fields.Build());
+    }
+
+    private static bool StoreCodeMatches(IReadOnlyList<JsonElement> departures, string? code)
+    {
+        var codes = departures.Select(row => BubbleLookup.Text(row, "token")).Where(token => !string.IsNullOrEmpty(token)).ToList();
+        return codes.Count == 0 || (code is not null && codes.Contains(code));
     }
 
     private static BubbleApplyResult Rejected(string reason) => new(BubbleApplyStatus.Rejected, reason);

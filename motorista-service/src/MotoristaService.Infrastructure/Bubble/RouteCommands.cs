@@ -25,15 +25,6 @@ internal static class RouteCommands
         return [BubbleCommand.Modify(BubbleTypes.Signature, id, new FieldSet().Set("entregue", true).Build())];
     }
 
-    public static IReadOnlyList<BubbleCommand> RouteClosed(PayloadReader payload, SyncEvent syncEvent)
-    {
-        var id = payload.Id("fim_de_rota_id");
-        var fields = new FieldSet()
-            .Set("encerrado", true)
-            .Set("data e hora de encerramento", payload.Date("encerrada_em") ?? syncEvent.OccurredAt);
-        return [BubbleCommand.Modify(BubbleTypes.RouteEnd, id, fields.Build())];
-    }
-
     public static IReadOnlyList<BubbleCommand> OrderDeliveryPhoto(PayloadReader payload, SyncEvent syncEvent)
     {
         var orderIds = payload.TextList("pedido_ids");

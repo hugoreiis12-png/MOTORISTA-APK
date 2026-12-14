@@ -42,4 +42,6 @@ public static class BubbleRejectionReasons
     public const string PhotoRequired = "foto_obrigatoria";
     public const string InvoiceNotFound = "nota_nao_encontrada";
     public const string PartiallySettled = "baixa_parcial";
+    public const string WrongStoreCode = "codigo_loja_invalido";
+    public const string NothingToConfirm = "nada_a_confirmar";
 }

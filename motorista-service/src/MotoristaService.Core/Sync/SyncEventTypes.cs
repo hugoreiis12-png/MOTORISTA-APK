@@ -4,6 +4,7 @@ namespace MotoristaService.Core.Sync;
 public static class SyncEventTypes
 {
     public const string CashBoxReturn = "retorno_caixa";
+    public const string StoreReturnConfirmed = "retorno_loja_confirmado";
     public const string ReturnRegistered = "retorno_registrado";
     public const string DeliveryConfirmed = "entrega_confirmada";
     public const string ArrivalDivergence = "divergencia_registrada";
@@ -18,6 +19,7 @@ public static class SyncEventTypes
     public static IReadOnlySet<string> Supported { get; } = new HashSet<string>
     {
         CashBoxReturn,
+        StoreReturnConfirmed,
         ReturnRegistered,
         DeliveryConfirmed,
         ArrivalDivergence,

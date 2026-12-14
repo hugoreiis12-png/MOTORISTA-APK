@@ -6,6 +6,7 @@ public enum LoginFailureCode
 {
     InvalidCredentials,
     Inactive,
+    NotDriver,
     Unavailable
 }
 
@@ -22,6 +23,8 @@ public sealed class LoginService(
     TenancyDefaults tenancy)
 {
     // Hash qualquer: mantém o tempo de resposta igual quando o CPF não existe.
+    private static readonly HashSet<string> DriverRoles = ["Motorista", "Ajudante"];
+
     private const string TimingDecoyHash = "0000000000000000000000000000000000000000000000000000000000000000";
 
     public async Task<LoginResult> LoginAsync(LoginRequest request, CancellationToken cancellationToken)
@@ -30,7 +33,7 @@ public sealed class LoginService(
         if (!CpfFormat.IsValidLength(cpf) || request.DeviceId == Guid.Empty)
             return new LoginFailed(LoginFailureCode.InvalidCredentials);
 
-        var lookup = await directory.FindByCpfAsync(cpf, cancellationToken);
+        var lookup = await directory.FindByDocumentAsync(cpf, cancellationToken);
         return lookup switch
         {
             CredentialUnavailable => new LoginFailed(LoginFailureCode.Unavailable),
@@ -46,6 +49,10 @@ public sealed class LoginService(
 
         if (!credential.Active)
             return new LoginFailed(LoginFailureCode.Inactive);
+
+        // O APK é da equipe do caminhão: o cadastro precisa estar com a função preenchida, como a página motorista exige.
+        if (!DriverRoles.Contains(credential.Role))
+            return new LoginFailed(LoginFailureCode.NotDriver);
 
         var context = tenancy.ForDriver(credential.BubbleUserId, request.DeviceId);
         return new LoginSucceeded(issuer.Issue(context), credential.Name);

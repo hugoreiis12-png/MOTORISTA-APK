@@ -84,16 +84,33 @@ public sealed class BubbleIdempotencyTests
         const string cpfHash = "4cc1e07cc8fbeef45ad23af4c0e8868cec6ef9e03bac015f1ca65b8442d7cc06";
         _bubble.Rows.Add(new JsonObject { ["_id"] = "cliente", ["doc"] = cpfHash, ["permissão"] = "Cliente", ["senha"] = "x", ["ativo"] = true });
         var directory = new BubbleCredentialDirectory(Client(), hasher);
-        Assert.IsType<CredentialNotFound>(await directory.FindByCpfAsync("52998224725", default));
+        Assert.IsType<CredentialNotFound>(await directory.FindByDocumentAsync("52998224725", default));
 
         _bubble.Rows.Add(new JsonObject { ["_id"] = "motorista", ["doc"] = cpfHash, ["permissão"] = "Logística básico", ["senha"] = hasher.Hash("segredo"), ["ativo"] = true });
-        var found = Assert.IsType<CredentialFound>(await directory.FindByCpfAsync("52998224725", default));
+        var found = Assert.IsType<CredentialFound>(await directory.FindByDocumentAsync("52998224725", default));
 
         Assert.Equal("motorista", found.Credential.BubbleUserId);
         var verifier = new Sha256PasswordVerifier(hasher);
         Assert.True(verifier.Verify("segredo", found.Credential.PasswordHash));
         Assert.False(verifier.Verify("errada", found.Credential.PasswordHash));
         Assert.False(verifier.Verify("1234", "1234"));
+    }
+
+    [Fact]
+    public async Task Login_finds_cnpj_with_mask_and_cpf_typed_without_mask()
+    {
+        var hasher = new BubbleHasher("sufixo");
+        // sha256(documento + "sufixo") calculados fora do código de produção.
+        const string cnpjMaskedHash = "a105b5dd906cee1f706c6f4c64d84a8bcd3d82023587c9f461912a30f6823e18";
+        const string cpfDigitsHash = "d1ace9c221bc068185420fbc59aa249d0f8aa77f0e0738f337435fb165cb7904";
+        _bubble.Rows.Add(new JsonObject { ["_id"] = "por-cnpj", ["doc"] = cnpjMaskedHash, ["permissão"] = "Logística básico", ["senha"] = "x", ["ativo"] = true, ["função"] = "Motorista" });
+        _bubble.Rows.Add(new JsonObject { ["_id"] = "cpf-sem-mascara", ["doc"] = cpfDigitsHash, ["permissão"] = "Logística básico", ["senha"] = "x", ["ativo"] = true });
+        var directory = new BubbleCredentialDirectory(Client(), hasher);
+
+        var byCnpj = Assert.IsType<CredentialFound>(await directory.FindByDocumentAsync("11222333000181", default));
+        Assert.Equal(("por-cnpj", "Motorista"), (byCnpj.Credential.BubbleUserId, byCnpj.Credential.Role));
+        var byCpf = Assert.IsType<CredentialFound>(await directory.FindByDocumentAsync("52998224725", default));
+        Assert.Equal("cpf-sem-mascara", byCpf.Credential.BubbleUserId);
     }
 
     [Fact]
