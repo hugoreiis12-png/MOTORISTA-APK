@@ -1,4 +1,36 @@
-# MOTORISTA APK — progresso até 12/12/2026
+# MOTORISTA APK — progresso até 14/12/2026
+
+## Atualização 14/12/2026: beta pronto para testes (vale sobre as seções abaixo)
+
+**Feito**
+- Web: botões migrados e validados na `motorista_2` (`version-test`); falta levar para a `motorista`.
+- API: login por CPF ou CNPJ (Motorista/Ajudante), `retorno_loja_confirmado`, código da loja, áudio, água de coco, posição no fim de rota. 91 testes aprovados.
+- APK: canhoto com leitor e foto, entregas sem caixas, confirmação de retorno da loja, aviso da CNH, GPS automático, atualização periódica, mensagens de recusa. Sem check-in/check-out.
+- Build Android de release: `comprove-motorista-beta.apk` (fora do git). Aponta para `http://192.168.1.28:5197`, só para teste na rede local.
+
+**Ainda não validado:** APK em celular, login com motorista real e os eventos novos contra o `version-test`.
+
+**Problemas conhecidos (vistos no emulador)**
+- Cena 3D do login em branco.
+- Botão "Deslize para acessar" abaixo da borda da tela (o popup abre arrastando para cima).
+- Digitação no login não confirmada.
+
+**Próximos passos**
+1. Commits nos dois repositórios.
+2. Testar o APK no celular: API com `--urls http://0.0.0.0:5197`, mesmo Wi-Fi.
+   - Login por CPF e CNPJ; senha errada e função não permitida.
+   - Turno offline (modo avião) e sincronização sem duplicar.
+   - Retorno, entrega (alteração, código da loja, áudio), entrega sem caixas, canhoto, retorno da loja, recolhido, aviso da CNH, fim de rota, GPS com o app fechado.
+   - Conferir na `logistica` e apagar os registros de teste.
+3. Corrigir o que o teste apontar, incluindo os problemas acima.
+4. Deploy da API na VM (a stack usa a branch `feature/deploy-portainer`; o trabalho está em `feature/api-motorista`) e publicar as rotas do APK.
+5. Gerar o APK com a URL HTTPS definitiva.
+6. Antes do Deploy no Bubble: conferir os itens temporários e levar a `motorista_2` para a `motorista`.
+7. Depois: build iOS (precisa de CocoaPods, Apple ID no Xcode e iPhone por cabo).
+
+---
+
+# Histórico até 12/12/2026
 
 Documento de continuidade: o que já foi decidido e feito, o estado atual e por onde seguir.
 
