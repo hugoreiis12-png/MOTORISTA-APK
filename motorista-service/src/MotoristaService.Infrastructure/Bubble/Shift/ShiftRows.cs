@@ -9,6 +9,7 @@ internal sealed class ShiftRows
     public IReadOnlyList<JsonElement> Schedules { get; init; } = [];
     public IReadOnlyList<JsonElement> Accounts { get; set; } = [];
     public IReadOnlyList<JsonElement> Pickups { get; init; } = [];
+    public IReadOnlyList<JsonElement> Checkouts { get; init; } = [];
     public IReadOnlyList<JsonElement> Licenses { get; init; } = [];
     public IReadOnlyList<JsonElement> Signatures { get; set; } = [];
     public IReadOnlyList<JsonElement> Orders { get; set; } = [];
@@ -21,10 +22,10 @@ internal sealed class ShiftRows
 
     public IReadOnlySet<string> RouteIds() => Collect(
         (Schedules, "rota"), (RouteEnds, "rota"), (Accounts, "rota"),
-        (Pickups, "ROTA"), (Signatures, "rota"), (Orders, "rota"));
+        (Pickups, "ROTA"), (Signatures, "rota"), (Orders, "rota"), (Checkouts, "rota"));
 
     public IReadOnlySet<string> VehicleIds() => Collect(
-        (Schedules, "veículo"), (RouteEnds, "veículo"), (Pickups, "veiculo"));
+        (Schedules, "veículo"), (RouteEnds, "veículo"), (Pickups, "veiculo"), (Checkouts, "veículo"));
 
     public IReadOnlySet<string> ProductIds() => Collect((Orders, "produto"));
 
@@ -34,7 +35,7 @@ internal sealed class ShiftRows
             (Schedules, "Motorista"), (Schedules, "ajudante"), (RouteEnds, "motorista"), (RouteEnds, "ajudante"),
             (Accounts, "motorista"), (Accounts, "ajudante"),
             (Accounts, "cliente/produtor"), (Pickups, "MOTORISTA"), (Signatures, "CLIENTE/FORNECEDOR"),
-            (Orders, "cliente"), (Licenses, "motorista"));
+            (Orders, "cliente"), (Licenses, "motorista"), (Checkouts, "Motorista"), (Checkouts, "Ajudante"));
         return ids.Append(driverId).ToHashSet();
     }
 
@@ -47,6 +48,7 @@ internal sealed class ShiftRows
         RowProjector.Project(ShiftTableMaps.Route, Routes),
         RowProjector.Project(ShiftTableMaps.Vehicle, Vehicles),
         RowProjector.Project(ShiftTableMaps.RouteEnd, RouteEnds),
+        RowProjector.Project(ShiftTableMaps.Checkout, Checkouts),
         RowProjector.Project(ShiftTableMaps.Schedule, Schedules),
         RowProjector.CurrentAccounts(Accounts),
         RowProjector.CurrentAccountBoxes(Accounts),

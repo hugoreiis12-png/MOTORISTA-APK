@@ -21,7 +21,8 @@ internal static class BubbleTypes
     public const string LicenseValidity = "datadevalidadedacarteirademotorista";
     public const string BusChecklistItem = "lista_de_check_list_bus";
     public const string Position = "posiçãogeografica";
-    public const string DriverFile = "arquivo_motorista";
+    public const string Checkout = "checkout";
+    public const string InspectionPhoto = "fotos_checkin_checkout";
 
     public const string CreatorField = "Created By";
     public const string CustomerPermission = "Cliente";

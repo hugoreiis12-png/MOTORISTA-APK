@@ -25,6 +25,30 @@ public sealed class BubbleDataApiClient(HttpClient http, BubbleOptions options)
         return await SendAsync(request, cancellationToken);
     }
 
+    // Envio de arquivo nativo do Bubble (o mesmo dos uploaders): devolve a URL sem precisar de um tipo no banco.
+    public async Task<string?> UploadFileAsync(string fileName, byte[] content, CancellationToken cancellationToken)
+    {
+        using var request = NewRequest(HttpMethod.Post, "../../fileupload");
+        var body = new Dictionary<string, object?> { ["name"] = fileName, ["contents"] = Convert.ToBase64String(content), ["private"] = false };
+        request.Content = new StringContent(SerializeBubbleJson(body), Encoding.UTF8, JsonMediaType);
+        try
+        {
+            using var response = await http.SendAsync(request, cancellationToken);
+            if (!response.IsSuccessStatusCode)
+                return null;
+
+            // A resposta é a URL como texto JSON, sem protocolo ("//...").
+            var url = (await response.Content.ReadAsStringAsync(cancellationToken)).Trim().Trim('"').Replace("\\/", "/");
+            if (url.StartsWith("//", StringComparison.Ordinal))
+                return $"https:{url}";
+            return url.StartsWith("https://", StringComparison.Ordinal) ? url : null;
+        }
+        catch (Exception ex) when (IsTransient(ex, cancellationToken))
+        {
+            return null;
+        }
+    }
+
     public async Task<BubbleApplyResult> BulkCreateAsync(
         string dataType,
         IEnumerable<IReadOnlyDictionary<string, object?>> rows,

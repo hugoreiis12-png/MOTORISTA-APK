@@ -12,6 +12,7 @@ public sealed class FakeBubble : HttpMessageHandler
     public HttpStatusCode? FailPatches { get; set; }
     public bool LoseNextPostResponse { get; set; }
     public bool FailSearches { get; set; }
+    public bool FailUploads { get; set; }
     public int BulkLimit { get; set; } = int.MaxValue;
 
     protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken)
@@ -21,6 +22,11 @@ public sealed class FakeBubble : HttpMessageHandler
 
         if (request.Method == HttpMethod.Patch)
             return Patch(request.RequestUri!.Segments[^1], JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!.AsObject());
+
+        if (request.RequestUri!.AbsolutePath.EndsWith("/fileupload"))
+            return FailUploads
+                ? new HttpResponseMessage(HttpStatusCode.ServiceUnavailable)
+                : Ok($"\"//cdn.test/{(string)JsonNode.Parse(await request.Content!.ReadAsStringAsync(cancellationToken))!["name"]!}\"");
 
         var lines = (await request.Content!.ReadAsStringAsync(cancellationToken)).Split('\n');
         var isBulk = request.RequestUri!.AbsolutePath.EndsWith("/bulk");

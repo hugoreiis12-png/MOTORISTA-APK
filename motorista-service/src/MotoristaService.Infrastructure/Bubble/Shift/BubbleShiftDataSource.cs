@@ -37,6 +37,7 @@ public sealed class BubbleShiftDataSource(BubbleDataApiClient client) : IShiftDa
         (DateTimeOffset Start, DateTimeOffset End) window,
         CancellationToken cancellationToken) => new()
     {
+        Checkouts = await LoadOpenCheckoutAsync(driverId, cancellationToken),
         Schedules =
         [
             .. await FetchSchedulesAsync("Motorista", driverId, window, cancellationToken),
@@ -48,6 +49,15 @@ public sealed class BubbleShiftDataSource(BubbleDataApiClient client) : IShiftDa
             [BubbleConstraint.EqualTo("MOTORISTA", driverId), .. BubbleConstraint.Between("data", window.Start - PreviousDay, window.End)], cancellationToken),
         Licenses = await FetchAsync(BubbleTypes.LicenseValidity, [BubbleConstraint.EqualTo("motorista", driverId)], cancellationToken),
     };
+
+    // Mesma busca do atalho "Check-list" da página: o último check-out liberado e ainda não verificado.
+    private async Task<IReadOnlyList<JsonElement>> LoadOpenCheckoutAsync(string driverId, CancellationToken cancellationToken) =>
+        await client.SearchLatestAsync(BubbleTypes.Checkout,
+        [
+            BubbleConstraint.EqualTo("Motorista", driverId), BubbleConstraint.EqualTo("liberado?", true),
+            BubbleConstraint.EqualTo("verificado?", false), BubbleConstraint.EqualTo("notas fiscais", false),
+        ], cancellationToken)
+        ?? throw new ShiftSourceUnavailableException($"bubble_indisponivel:{BubbleTypes.Checkout}");
 
     private Task<IReadOnlyList<JsonElement>> FetchSchedulesAsync(
         string role, string personId, (DateTimeOffset Start, DateTimeOffset End) window, CancellationToken cancellationToken) =>
