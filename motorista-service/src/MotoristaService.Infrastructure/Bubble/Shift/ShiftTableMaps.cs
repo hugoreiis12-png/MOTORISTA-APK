@@ -19,6 +19,13 @@ internal static class ShiftTableMaps
         ["bubble_id"] = Id, ["codigo"] = "código", ["produto"] = "produto", ["unidade"] = "unidade", ["ean"] = "EAN",
     });
 
+    // Check-out do veículo: é nele que a vistoria de avarias grava as fotos.
+    public static ShiftTableMap Checkout { get; } = new("check_out", new Dictionary<string, string>
+    {
+        ["bubble_id"] = Id, ["motorista_id"] = "Motorista", ["ajudante_id"] = "Ajudante", ["rota_id"] = "rota",
+        ["veiculo_id"] = "veículo", ["data_de_saida"] = "data de saida", ["liberado"] = "liberado?", ["verificado"] = "verificado?",
+    });
+
     public static ShiftTableMap Route { get; } = new("rota", new Dictionary<string, string>
     {
         ["bubble_id"] = Id, ["nome"] = "nome da rota/setor", ["regiao"] = "região", ["posicao"] = "posição",

@@ -13,19 +13,22 @@ public sealed class BubbleFilesAndStatementTests
     private readonly FakeBubble _bubble = new();
 
     [Fact]
-    public async Task Resent_file_after_lost_response_returns_the_first_url()
+    public async Task File_upload_returns_an_https_url_without_touching_the_database()
     {
         var id = Guid.NewGuid();
-        _bubble.LoseNextPostResponse = true;
 
-        Assert.IsType<FileStoreUnavailable>(await UploadAsync(id));
-        var second = Assert.IsType<FileStored>(await UploadAsync(id));
-        var third = Assert.IsType<FileStored>(await UploadAsync(id));
+        var stored = Assert.IsType<FileStored>(await UploadAsync(id));
 
-        Assert.Single(_bubble.Rows);
-        Assert.Equal(second.File.Url, third.File.Url);
-        Assert.StartsWith("https://cdn.test/", second.File.Url);
-        Assert.EndsWith($"{id}.jpg?3", second.File.Url);
+        Assert.Equal($"https://cdn.test/{id}.jpg", stored.File.Url);
+        Assert.Empty(_bubble.Rows);
+    }
+
+    [Fact]
+    public async Task File_upload_reports_bubble_unavailable()
+    {
+        _bubble.FailUploads = true;
+
+        Assert.IsType<FileStoreUnavailable>(await UploadAsync(Guid.NewGuid()));
     }
 
     [Fact]

@@ -15,6 +15,7 @@ public static class SyncEventTypes
     public const string OrderDeliveryPhoto = "foto_entrega_pedido";
     public const string LicenseNoticeRead = "aviso_carteira_lido";
     public const string BusChecklist = "checklist_onibus";
+    public const string VehicleInspection = "vistoria_registrada";
 
     public static IReadOnlySet<string> Supported { get; } = new HashSet<string>
     {
@@ -30,5 +31,6 @@ public static class SyncEventTypes
         OrderDeliveryPhoto,
         LicenseNoticeRead,
         BusChecklist,
+        VehicleInspection,
     };
 }

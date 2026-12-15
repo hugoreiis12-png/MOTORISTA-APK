@@ -96,6 +96,33 @@ public sealed class BubbleBetaFlowTests
         Assert.Equal("ABC1D23", (string?)Assert.Single(OfType("posiçãogeografica"))["placa"]);
     }
 
+    [Fact]
+    public async Task Inspection_photo_is_linked_to_the_checkout_and_is_not_duplicated()
+    {
+        var package = TestData.PackageFor(TestData.Driver, "out1");
+        var inspection = Inspection("out1");
+
+        for (var attempt = 0; attempt < 2; attempt++)
+            Assert.Equal(BubbleApplyStatus.Applied, (await new BubbleGateway(Client()).ApplyAsync(inspection, TestData.Driver, package, default)).Status);
+
+        var row = Assert.Single(OfType("fotos_checkin_checkout"));
+        Assert.Equal("out1", (string?)row["checkout referente"]);
+        Assert.Equal(Photo, (string?)row["foto"]);
+        Assert.StartsWith("ABC1D23_frente_", (string?)row["nome da foto"]);
+    }
+
+    [Fact]
+    public async Task Inspection_of_a_checkout_outside_the_package_is_rejected()
+    {
+        var result = await new BubbleGateway(Client()).ApplyAsync(Inspection("outro"), TestData.Driver, TestData.PackageFor(TestData.Driver, "out1"), default);
+
+        Assert.Equal(BubbleRejectionReasons.OutOfPackage, result.Reason);
+        Assert.Empty(OfType("fotos_checkin_checkout"));
+    }
+
+    private static SyncEvent Inspection(string checkoutId) =>
+        TestData.NewEvent(SyncEventTypes.VehicleInspection, payload: new { check_out_id = checkoutId, posicao = "frente", placa = "ABC1D23", foto_url = Photo });
+
     private static SyncEvent Delivery(string? code, bool altered = true) =>
         TestData.NewEvent(SyncEventTypes.DeliveryConfirmed, payload: new
         {
