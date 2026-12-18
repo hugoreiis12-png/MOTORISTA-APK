@@ -3,6 +3,7 @@ using System.Text.Json.Serialization;
 using Microsoft.AspNetCore.Mvc;
 using MotoristaService.Api.Auth;
 using MotoristaService.Api.Http;
+using MotoristaService.Api.Observability;
 using MotoristaService.Core.Files;
 
 namespace MotoristaService.Api.Files;
@@ -29,6 +30,7 @@ public static class FileEndpoints
         HttpRequest http,
         ClaimsPrincipal user,
         FileService files,
+        ILogger<ApiFlow> logger,
         CancellationToken cancellationToken)
     {
         if (TenantClaimsReader.Read(user) is not { } context)
@@ -43,6 +45,7 @@ public static class FileEndpoints
 
         await using var content = file.OpenReadStream();
         var result = await files.UploadAsync(context, new FileUpload(fileId, file.ContentType, file.Length, content), cancellationToken);
+        FileFlowLog.Upload(logger, fileId, file.ContentType, file.Length, result);
         return result switch
         {
             FileAccepted ok => Results.Ok(new FileHttpResponse(ok.File.FileId, ok.File.Url)),
