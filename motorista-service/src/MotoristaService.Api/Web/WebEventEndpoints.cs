@@ -1,8 +1,11 @@
+using System.Diagnostics;
 using System.Text.Json;
 using System.Text.Json.Serialization;
 using MotoristaService.Api.Auth;
 using MotoristaService.Api.Http;
+using MotoristaService.Api.Observability;
 using MotoristaService.Api.Sync;
+using MotoristaService.Core.Sync;
 using MotoristaService.Core.Web;
 
 namespace MotoristaService.Api.Web;
@@ -31,19 +34,31 @@ public static class WebEventEndpoints
     }
 
     // Recusa de negócio responde 200: no Bubble, erro HTTP interrompe o workflow antes de mostrar a mensagem.
-    private static async Task<IResult> SubmitAsync(WebEventHttpRequest request, WebEventService events, CancellationToken cancellationToken)
+    private static async Task<IResult> SubmitAsync(
+        WebEventHttpRequest request, WebEventService events, ILogger<ApiFlow> logger, CancellationToken cancellationToken)
     {
         if (request.ClickId is not { Length: >= MinClickIdLength })
+        {
+            logger.LogWarning("Evento web recusado antes do Bubble: clique_id ausente ou curto");
             return ApiErrors.BadRequest("clique_sem_id", $"Informe clique_id com pelo menos {MinClickIdLength} caracteres, novo a cada clique.");
+        }
 
         // O horário identifica a baixa no reenvio: por isso vem da página, e não do relógio da API.
         if (request.OccurredAt is not { } occurredAt || string.IsNullOrWhiteSpace(request.DriverId)
             || string.IsNullOrWhiteSpace(request.Type) || request.Payload.ValueKind != JsonValueKind.Object)
+        {
+            logger.LogWarning("Evento web recusado antes do Bubble: campos obrigatórios ausentes ou inválidos");
             return ApiErrors.BadRequest("evento_invalido", "Informe motorista_id, tipo, ocorrido_em e payload.");
+        }
 
+        var started = Stopwatch.GetTimestamp();
         var result = await events.SubmitAsync(
             new WebEvent(request.ClickId, request.DriverId, request.Type, occurredAt, request.Payload), cancellationToken);
-        return Results.Ok(new WebEventHttpResponse(
-            SyncHttpMapper.ToWireStatus(result.Status), result.Reason ?? string.Empty, WebEventMessages.For(result)));
+        var status = SyncHttpMapper.ToWireStatus(result.Status);
+        var level = result.Status == SyncEventStatus.Pending ? LogLevel.Warning : LogLevel.Information;
+        logger.Log(level, "Evento web {EventoId} {Tipo} -> {Status} {Motivo} em {Milissegundos} ms",
+            result.EventId, request.Type, status, result.Reason ?? "-", Stopwatch.GetElapsedTime(started).TotalMilliseconds);
+
+        return Results.Ok(new WebEventHttpResponse(status, result.Reason ?? string.Empty, WebEventMessages.For(result)));
     }
 }
